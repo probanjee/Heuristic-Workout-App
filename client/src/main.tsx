@@ -63,7 +63,11 @@ if ("serviceWorker" in navigator) {
           .then(keys =>
             Promise.all(
               keys
-                .filter(key => key.startsWith("heuristic-pwa-"))
+                .filter(
+                  key =>
+                    key.startsWith("kinetiq-pwa-") ||
+                    key.startsWith("heuristic-pwa-")
+                )
                 .map(key => caches.delete(key))
             )
           )

@@ -1243,7 +1243,7 @@ export function Settings() {
                 }}
                 className="rounded-full"
               >
-                Install Heuristic PWA
+                Install KINETIQ PWA
               </Button>
             ) : (
               <span className="text-xs text-muted-foreground">

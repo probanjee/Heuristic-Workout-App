@@ -1,4 +1,4 @@
-const CACHE_NAME = "heuristic-pwa-v1";
+const CACHE_NAME = "kinetiq-pwa-v1";
 const PRECACHE_ASSETS = [
   "/",
   "/manifest.webmanifest",

@@ -417,7 +417,7 @@ export default function AuthEntry({
     >
       {variant !== "modal" ? (
         <section
-          aria-label="Heuristic training showcase"
+          aria-label="KINETIQ training showcase"
           className="relative flex flex-col justify-center overflow-hidden border-b border-white/[0.08] bg-[#0b0c0e] px-5 py-8 text-[#f4f4f5] sm:px-8 sm:py-10 lg:border-r lg:border-b-0 lg:px-10 lg:py-12 xl:px-14"
         >
           <div
@@ -445,14 +445,14 @@ export default function AuthEntry({
             <div className="group relative aspect-video w-full overflow-hidden rounded-[22px] border border-white/12 bg-[#0b0c0e] shadow-[0_24px_60px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.08)]">
               <video
                 ref={videoRef}
-                src="/videos/heuristic-showcase.mp4"
+                src="/videos/kinetiq-showcase.mp4"
                 poster="/images/showcase-poster.jpg"
                 autoPlay={!reduceMotion}
                 muted
                 loop
                 playsInline
                 preload="metadata"
-                aria-label="Heuristic intense strength training showcase and brand reveal"
+                aria-label="KINETIQ intense strength training showcase and brand reveal"
                 className="h-full w-full object-cover"
               />
               <div
@@ -834,7 +834,7 @@ export default function AuthEntry({
                 ) : null}
 
                 <p className="pt-1 text-center text-sm text-[#a1a1aa]">
-                  {isSignup ? "Already have an account?" : "New to Heuristic?"}{" "}
+                  {isSignup ? "Already have an account?" : "New to KINETIQ?"}{" "}
                   <button
                     type="button"
                     onClick={() => switchMode(!isSignup)}

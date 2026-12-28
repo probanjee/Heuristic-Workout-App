@@ -352,7 +352,7 @@ export const appRouter = router({
                 {
                   role: "system",
                   content: [
-                    "You are the Session Coach inside Heuristic Adaptive Fitness.",
+                    "You are the Session Coach inside KINETIQ Adaptive Fitness.",
                     "Give concise, practical, safety-conscious training guidance grounded strictly in the supplied profile and server-generated workout plan.",
                     "The deterministic planner is authoritative: never invent, replace, or prescribe a different workout.",
                     "If the user reports pain, injury, or medical symptoms, advise stopping the exercise and consulting a qualified healthcare or coaching professional.",

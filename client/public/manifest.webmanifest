@@ -1,6 +1,6 @@
 {
-  "name": "Heuristic — Adaptive Fitness",
-  "short_name": "Heuristic",
+  "name": "KINETIQ — Adaptive Fitness",
+  "short_name": "KINETIQ",
   "description": "Adaptive workouts shaped around recovery, equipment, timed interval cues, and offline set tracking.",
   "start_url": "/",
   "scope": "/",

@@ -192,7 +192,7 @@ export async function requestEmailVerification(email: string, userId?: number) {
   });
   await getEmailProvider().send({
     to: normalizedEmail,
-    subject: "Verify your Heuristic account",
+    subject: "Verify your KINETIQ account",
     html: buildOtpEmailHtml(code, "verification"),
   });
 }
@@ -284,7 +284,7 @@ export async function requestPasswordReset(email: string) {
   });
   await getEmailProvider().send({
     to: normalizedEmail,
-    subject: "Reset your Heuristic password",
+    subject: "Reset your KINETIQ password",
     html: buildOtpEmailHtml(code, "password_reset"),
   });
 }

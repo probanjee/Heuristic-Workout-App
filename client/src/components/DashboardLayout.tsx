@@ -218,7 +218,7 @@ function BrandMark() {
         className="h-4 w-4 fill-[#b4f135] text-[#b4f135]"
         strokeWidth={1.75}
       />
-      <span>Heuristic</span>
+      <span>KINETIQ</span>
     </span>
   );
 }
@@ -475,13 +475,13 @@ function DashboardLayoutContent({
             <Link
               href="/"
               className="inline-flex shrink-0 items-center gap-1.5 font-display text-lg font-bold tracking-[0.06em] uppercase text-[#0b0c0e] sm:text-xl"
-              aria-label="Heuristic home"
+              aria-label="KINETIQ home"
             >
               <Zap
                 className="h-4 w-4 fill-[#0b0c0e] text-[#0b0c0e]"
                 strokeWidth={2}
               />
-              <span>Heuristic</span>
+              <span>KINETIQ</span>
             </Link>
 
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">

@@ -80,7 +80,7 @@ const TRAINING_FEATURES = [
   },
   {
     title: "Offline Basement Queue",
-    body: "Install Heuristic as a Progressive Web App. When Wi-Fi drops underground, logged sets queue safely in local storage and sync automatically when signal returns.",
+    body: "Install KINETIQ as a Progressive Web App. When Wi-Fi drops underground, logged sets queue safely in local storage and sync automatically when signal returns.",
     image: "/images/showcase-poster.jpg",
     alt: "Offline-ready athletic strength showcase",
   },
@@ -106,7 +106,7 @@ const FAQ_ITEMS = [
   {
     question: "Does set logging work in gym basements without Wi-Fi?",
     answer:
-      "Yes. Heuristic registers a PWA service worker for offline shell caching and queues logged sets locally when disconnected. Once your phone reconnects, queued sets flush automatically.",
+      "Yes. KINETIQ registers a PWA service worker for offline shell caching and queues logged sets locally when disconnected. Once your phone reconnects, queued sets flush automatically.",
   },
   {
     question: "Which wearable exports are supported?",
@@ -372,14 +372,14 @@ export default function Home() {
       {/* Section 1: Full-Bleed Cinematic Video Hero */}
       <section className="relative flex min-h-[82vh] w-full flex-col items-center justify-center overflow-hidden bg-[#0b0c0e] px-5 pt-28 pb-20 text-center sm:min-h-[88vh] sm:px-8">
         <video
-          src="/videos/heuristic-showcase.mp4"
+          src="/videos/kinetiq-showcase.mp4"
           poster="/images/showcase-poster.jpg"
           autoPlay
           muted
           loop
           playsInline
           preload="metadata"
-          aria-label="Heuristic adaptive training showcase reel"
+          aria-label="KINETIQ adaptive training showcase reel"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
         />
         <div
@@ -427,7 +427,7 @@ export default function Home() {
 
       {/* Section 2: Infinite Capability Ticker Strip */}
       <div
-        aria-label="Heuristic capabilities"
+        aria-label="KINETIQ capabilities"
         className="overflow-hidden border-y border-white/[0.08] bg-[#060708] py-4"
       >
         <div className="hero-marquee-track items-center gap-10">
@@ -1172,7 +1172,7 @@ export default function Home() {
               <span className="text-[#c6ff38]">Re-Imagined</span>
             </h2>
             <p className="text-sm leading-6 text-[#a1a1aa] lg:ml-auto lg:max-w-xs">
-              Every control in Heuristic is tuned to cut gym friction—faster set
+              Every control in KINETIQ is tuned to cut gym friction—faster set
               logging, sharper form cues, and smarter recovery scaling.
             </p>
             <div className="pt-2">
@@ -1275,7 +1275,7 @@ export default function Home() {
             <div className="col-span-2 space-y-3 md:col-span-1">
               <div className="inline-flex items-center gap-1.5 font-display text-2xl font-bold tracking-[0.06em] uppercase text-white">
                 <Zap className="h-5 w-5 fill-[#c6ff38] text-[#c6ff38]" />
-                <span>Heuristic</span>
+                <span>KINETIQ</span>
               </div>
               <p className="max-w-xs text-xs leading-5 text-[#85858b]">
                 Adaptive strength training, guided intervals, and offline-first
@@ -1347,7 +1347,7 @@ export default function Home() {
             </div>
           </div>
           <div className="border-t border-white/[0.06] px-4 py-4 text-center font-mono text-[11px] text-[#6a6a72]">
-            © {new Date().getFullYear()} Heuristic · Adaptive Fitness Platform
+            © {new Date().getFullYear()} KINETIQ · Adaptive Fitness Platform
           </div>
         </footer>
       </section>

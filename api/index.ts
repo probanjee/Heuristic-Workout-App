@@ -50,6 +50,7 @@ app.get("/api/health", async (_request: Request, response: Response) => {
           : true,
       google: Boolean(ENV.googleClientId && ENV.googleClientSecret),
       apple: Boolean(ENV.appleClientId),
+      emailSmtp: Boolean(ENV.smtpHost && ENV.smtpUser && ENV.smtpPass),
     },
     llm: {
       configured: hasConfiguredLlmProvider(),

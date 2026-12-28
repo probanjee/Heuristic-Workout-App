@@ -160,7 +160,7 @@ describe("authentication challenge security", () => {
     expect(providers.emailSend).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "athlete@example.com",
-        subject: "Verify your Heuristic account",
+        subject: "Verify your KINETIQ account",
       })
     );
   });

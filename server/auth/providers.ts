@@ -28,8 +28,8 @@ export function buildOtpEmailHtml(
   const safeCode = escapeHtml(code);
   const heading =
     purpose === "verification"
-      ? "Verify your Heuristic account"
-      : "Reset your Heuristic password";
+      ? "Verify your KINETIQ account"
+      : "Reset your KINETIQ password";
   const bodyCopy =
     purpose === "verification"
       ? "Use the 6-digit verification code below to confirm your email address and finish creating your account."
@@ -41,7 +41,7 @@ export function buildOtpEmailHtml(
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;margin:0 auto;background:#17191e;border:1px solid #2b2f38;border-radius:16px;overflow:hidden;">
       <tr>
         <td style="padding:28px 28px 8px;">
-          <div style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#c6ff38;">Heuristic</div>
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#c6ff38;">KINETIQ</div>
           <h1 style="margin:12px 0 0;font-size:22px;line-height:1.25;color:#f4f4f5;">${heading}</h1>
           <p style="margin:12px 0 0;font-size:14px;line-height:1.55;color:#a1a1aa;">${bodyCopy}</p>
         </td>
@@ -68,8 +68,8 @@ export function buildWelcomeEmailHtml(
   const safeName = escapeHtml(name.trim() || "Athlete");
   const confirmationCopy =
     method === "google"
-      ? "Your Google account has been connected to Heuristic and you are signed in."
-      : "Your email address is verified and your Heuristic account is now active.";
+      ? "Your Google account has been connected to KINETIQ and you are signed in."
+      : "Your email address is verified and your KINETIQ account is now active.";
 
   return `<!doctype html>
 <html lang="en">
@@ -77,8 +77,8 @@ export function buildWelcomeEmailHtml(
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;margin:0 auto;background:#17191e;border:1px solid #2b2f38;border-radius:16px;overflow:hidden;">
       <tr>
         <td style="padding:28px;">
-          <div style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#c6ff38;">Heuristic</div>
-          <h1 style="margin:12px 0 0;font-size:22px;line-height:1.25;color:#f4f4f5;">Welcome to Heuristic, ${safeName}</h1>
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#c6ff38;">KINETIQ</div>
+          <h1 style="margin:12px 0 0;font-size:22px;line-height:1.25;color:#f4f4f5;">Welcome to KINETIQ, ${safeName}</h1>
           <p style="margin:12px 0 0;font-size:14px;line-height:1.55;color:#a1a1aa;">${confirmationCopy}</p>
           <p style="margin:14px 0 0;font-size:14px;line-height:1.55;color:#d4d4d8;">
             Set your recovery baseline, equipment toggles, and training goal to receive adaptive daily workouts with interval timers, rapid set logging, and progress analytics.
@@ -136,7 +136,7 @@ class SmtpEmailProvider implements EmailProvider {
     const info = await transporter.sendMail({
       from: fromAddress.includes("<")
         ? fromAddress
-        : `Heuristic <${fromAddress}>`,
+        : `KINETIQ <${fromAddress}>`,
       to: message.to,
       subject: message.subject,
       html: message.html,
@@ -150,7 +150,7 @@ class TwilioOtpProvider implements OtpProvider {
     const body = new URLSearchParams({
       To: message.to,
       From: ENV.twilioPhoneNumber,
-      Body: `Your Heuristic verification code is ${message.code}. It expires in ${message.expiresInMinutes} minutes.`,
+      Body: `Your KINETIQ verification code is ${message.code}. It expires in ${message.expiresInMinutes} minutes.`,
     });
     const credentials = Buffer.from(
       `${ENV.twilioAccountSid}:${ENV.twilioAuthToken}`
@@ -303,8 +303,8 @@ export async function sendWelcomeConfirmationEmail(
   const normalizedEmail = to.trim().toLowerCase();
   const subject =
     method === "google"
-      ? "Welcome to Heuristic — Google sign-in confirmed"
-      : "Welcome to Heuristic — your account is confirmed";
+      ? "Welcome to KINETIQ — Google sign-in confirmed"
+      : "Welcome to KINETIQ — your account is confirmed";
   return getEmailProvider().send({
     to: normalizedEmail,
     subject,

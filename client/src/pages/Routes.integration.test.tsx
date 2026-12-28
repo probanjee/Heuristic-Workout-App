@@ -693,7 +693,7 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
         })
       ).toBeNull();
       expect(
-        bodyView.queryByLabelText(/Heuristic training showcase video/i)
+        bodyView.queryByLabelText(/KINETIQ training showcase video/i)
       ).toBeNull();
 
       const emailSubmit = bodyView.getByRole("button", {
@@ -758,7 +758,7 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
     });
     await flushUi();
     const video = container.querySelector("video");
-    expect(video?.getAttribute("src")).toBe("/videos/heuristic-showcase.mp4");
+    expect(video?.getAttribute("src")).toBe("/videos/kinetiq-showcase.mp4");
     expect(video?.getAttribute("poster")).toBe("/images/showcase-poster.jpg");
     expect(container.textContent).not.toContain(
       "Explore interactive UI preview"
@@ -766,7 +766,7 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
     expect(container.textContent).not.toContain("PostgreSQL · Drizzle");
     expect(container.textContent).not.toContain("Upper Push Day");
     expect(container.textContent).not.toContain("Adaptive Fitness");
-    expect(container.textContent).toContain("New to Heuristic?");
+    expect(container.textContent).toContain("New to KINETIQ?");
 
     expect(consoleError).not.toHaveBeenCalled();
   });
