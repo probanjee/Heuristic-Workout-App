@@ -175,6 +175,7 @@ export default function Workout() {
   const plan = isPreviewMode ? DEMO_WORKOUT_PLAN : workout.data;
   const [session, setSession] = useState<Session | null>(null);
   const [sandboxCompleted, setSandboxCompleted] = useState(false);
+  const [intervalAnnouncement, setIntervalAnnouncement] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [spotlightMediaFailed, setSpotlightMediaFailed] = useState(false);
   const [audioCuesEnabled, setAudioCuesEnabled] = useState(true);
@@ -249,6 +250,7 @@ export default function Workout() {
           lastCueSecondRef.current = cueKey;
           triggerHapticAndSound("complete", audioCuesEnabled);
           toast.success("Interval complete — log your set.");
+          setIntervalAnnouncement("Interval complete. Log your set.");
           setActiveExerciseTimer(null);
         }
         return { ...current, [activeExerciseTimer]: nextValue };
@@ -560,6 +562,9 @@ export default function Workout() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-8">
+      <div role="status" aria-live="polite" className="sr-only">
+        {intervalAnnouncement}
+      </div>
       <header className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -567,7 +572,7 @@ export default function Workout() {
               asChild
               variant="outline"
               size="icon"
-              className="h-9 w-9 rounded-full"
+              className="h-11 w-11 rounded-full"
               aria-label="Back to dashboard"
             >
               <Link href="/">

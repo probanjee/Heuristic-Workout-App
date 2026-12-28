@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { parse as parseCookieHeader } from "cookie";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { COOKIE_NAME, OAUTH_STATE_COOKIE, ONE_YEAR_MS } from "@shared/const";
+import { COOKIE_NAME, OAUTH_STATE_COOKIE, SEVEN_DAYS_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./cookies";
 import { ENV } from "./env";
 import { sdk } from "./sdk";
@@ -37,12 +37,13 @@ async function issueSocialSessionCookie(
   req: Request,
   res: Response,
   openId: string,
-  name: string | null
+  name: string | null,
+  sv = 0
 ) {
-  const token = await sdk.createSessionToken(openId, { name: name ?? "" });
+  const token = await sdk.createSessionToken(openId, { name: name ?? "", sv });
   res.cookie(COOKIE_NAME, token, {
     ...getSessionCookieOptions(req),
-    maxAge: ONE_YEAR_MS,
+    maxAge: SEVEN_DAYS_MS,
   });
 }
 
@@ -168,7 +169,13 @@ export function registerOAuthRoutes(app: Express) {
       }
 
       res.clearCookie(stateCookieName, cookieOpts);
-      await issueSocialSessionCookie(req, res, saved.openId, saved.name);
+      await issueSocialSessionCookie(
+        req,
+        res,
+        saved.openId,
+        saved.name,
+        saved.sessionVersion ?? 0
+      );
       if (saved.email) {
         try {
           await sendWelcomeConfirmationEmail(
@@ -285,7 +292,13 @@ export function registerOAuthRoutes(app: Express) {
       }
 
       res.clearCookie(stateCookieName, cookieOpts);
-      await issueSocialSessionCookie(req, res, saved.openId, saved.name);
+      await issueSocialSessionCookie(
+        req,
+        res,
+        saved.openId,
+        saved.name,
+        saved.sessionVersion ?? 0
+      );
       res.redirect(302, "/");
     } catch {
       redirectWithAuthError(res, "apple_auth_error");

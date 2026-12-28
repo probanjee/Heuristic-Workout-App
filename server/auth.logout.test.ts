@@ -22,6 +22,11 @@ function createAuthContext(): {
     email: "sample@example.com",
     name: "Sample User",
     loginMethod: "fitness",
+    passwordHash: null,
+    sessionVersion: 0,
+    emailVerifiedAt: null,
+    phoneNumber: null,
+    phoneVerifiedAt: null,
     role: "user",
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -57,7 +62,7 @@ describe("auth.logout", () => {
     expect(clearedCookies[0]?.options).toMatchObject({
       maxAge: -1,
       secure: true,
-      sameSite: "none",
+      sameSite: "lax",
       httpOnly: true,
       path: "/",
     });

@@ -39,7 +39,7 @@ export async function createContext(
       const session = await sdk.verifySession(token);
       if (session) {
         const dbUser = await db.getUserByOpenId(session.openId);
-        if (dbUser) {
+        if (dbUser && (dbUser.sessionVersion ?? 0) === session.sv) {
           user = dbUser;
         }
       }

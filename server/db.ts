@@ -2,7 +2,7 @@ import dns from "node:dns";
 dns.setDefaultResultOrder("verbatim");
 
 import { neon } from "@neondatabase/serverless";
-import { and, asc, desc, eq, gt, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzlePostgres } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -331,8 +331,27 @@ export async function updateUserPassword(userId: number, passwordHash: string) {
   if (!db) throw new Error("Database is not available");
   await db
     .update(users)
-    .set({ passwordHash, lastSignedIn: new Date() })
+    .set({
+      passwordHash,
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+      lastSignedIn: new Date(),
+    })
     .where(eq(users.id, userId));
+}
+
+export async function bumpUserSessionVersion(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  await db
+    .update(users)
+    .set({ sessionVersion: sql`${users.sessionVersion} + 1` })
+    .where(eq(users.id, userId));
+}
+
+export async function deleteUserAccount(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  await db.delete(users).where(eq(users.id, userId));
 }
 
 export async function markUserPhoneVerified(userId: number) {
@@ -872,6 +891,7 @@ export async function logWorkoutSet(
     actualReps: number;
     loadKg?: number;
     perceivedExertion?: number;
+    clientEventId?: string;
   }
 ) {
   const db = await getDb();
@@ -898,15 +918,19 @@ export async function logWorkoutSet(
     )
     .limit(1);
   if (!ownedExercise[0]) throw new Error("Workout exercise not found");
-  await db.insert(workoutSets).values({
-    workoutExerciseId: input.workoutExerciseId,
-    setNumber: input.setNumber,
-    targetReps: input.targetReps,
-    actualReps: input.actualReps,
-    loadKg: input.loadKg ?? null,
-    perceivedExertion: input.perceivedExertion ?? null,
-    completedAt: new Date(),
-  });
+  await db
+    .insert(workoutSets)
+    .values({
+      workoutExerciseId: input.workoutExerciseId,
+      setNumber: input.setNumber,
+      targetReps: input.targetReps,
+      actualReps: input.actualReps,
+      loadKg: input.loadKg ?? null,
+      perceivedExertion: input.perceivedExertion ?? null,
+      clientEventId: input.clientEventId ?? null,
+      completedAt: new Date(),
+    })
+    .onConflictDoNothing({ target: workoutSets.clientEventId });
   return { status: "logged" as const };
 }
 

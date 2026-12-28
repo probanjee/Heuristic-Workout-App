@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
+import { useReducedMotion } from "framer-motion";
 import { trpc } from "@/lib/trpc";
 import { formatGoalLabel, formatReasonLabel } from "@/lib/trainingCopy";
 
@@ -365,7 +366,12 @@ export default function Home() {
     Math.round((completedThisWeek / Math.max(1, targetDaysPerWeek)) * 100)
   );
   const queueExercises = activeWorkoutPlan?.exercises ?? [];
+  const reduceMotion = useReducedMotion();
   const recoveryAdjusted = fatigueRating >= 4 || sleepRating <= 2;
+  const saveData =
+    typeof navigator !== "undefined" &&
+    Boolean((navigator as { connection?: { saveData?: boolean } }).connection?.saveData);
+  const canAutoplayHero = !reduceMotion && !saveData;
 
   return (
     <div className="w-full overflow-x-clip bg-[#0b0c0e] text-[#f4f4f5]">
@@ -374,11 +380,11 @@ export default function Home() {
         <video
           src="/videos/kinetiq-showcase.mp4"
           poster="/images/showcase-poster.jpg"
-          autoPlay
+          autoPlay={canAutoplayHero}
           muted
           loop
           playsInline
-          preload="metadata"
+          preload={canAutoplayHero ? "metadata" : "none"}
           aria-label="KINETIQ adaptive training showcase reel"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
         />
@@ -587,6 +593,7 @@ export default function Home() {
               <img
                 src="/images/hero-workout-bg.jpg"
                 alt="Studio workout session atmosphere"
+                loading="lazy"
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-75"
               />
               <div
@@ -830,6 +837,7 @@ export default function Home() {
                 <img
                   src="/images/stage-training-bg.jpg"
                   alt="Active workout stage preview"
+                  loading="lazy"
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-70"
                 />
                 <div
@@ -1113,7 +1121,8 @@ export default function Home() {
             <img
               src={TRAINING_FEATURES[activeFeatureIdx].image}
               alt={TRAINING_FEATURES[activeFeatureIdx].alt}
-              className="h-full w-full object-cover object-center transition-all duration-300"
+              loading="lazy"
+              className="h-full w-full object-cover object-center transition-opacity duration-300"
             />
             <div
               aria-hidden="true"

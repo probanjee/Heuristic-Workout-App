@@ -2,16 +2,22 @@ import "dotenv/config";
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "../server/_core/oauth";
-import { registerStorageProxy } from "../server/_core/storageProxy";
-import { appRouter } from "../server/routers";
-import { createContext } from "../server/_core/context";
-import { applySecurityHeaders } from "../server/security";
-import { handleReminderCallback } from "../server/scheduled/reminders";
-import { handleStreakAlertCallback } from "../server/scheduled/streaks";
-import { getDatabaseProviderInfo, pingDatabase } from "../server/db";
-import { hasConfiguredLlmProvider } from "../server/_core/llm";
-import { ENV } from "../server/_core/env";
+import { registerOAuthRoutes } from "./_core/oauth";
+import { registerStorageProxy } from "./_core/storageProxy";
+import { appRouter } from "./routers";
+import { createContext } from "./_core/context";
+import { applySecurityHeaders } from "./security";
+import { handleReminderCallback } from "./scheduled/reminders";
+import { handleStreakAlertCallback } from "./scheduled/streaks";
+import { getDatabaseProviderInfo, pingDatabase } from "./db";
+import { hasConfiguredLlmProvider } from "./_core/llm";
+import { ENV, validateProductionEnv } from "./_core/env";
+import { apiRateLimiter } from "./rateLimit";
+
+const envWarnings = validateProductionEnv();
+if (envWarnings.length > 0) {
+  console.error("[Env] Production configuration issues:", envWarnings);
+}
 
 const app = express();
 app.disable("x-powered-by");
@@ -23,6 +29,7 @@ app.use((_request: Request, response: Response, next: NextFunction) => {
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
+app.use("/api/", apiRateLimiter);
 
 registerStorageProxy(app);
 registerOAuthRoutes(app);
@@ -30,8 +37,9 @@ registerOAuthRoutes(app);
 app.get("/api/health", async (_request: Request, response: Response) => {
   const dbInfo = getDatabaseProviderInfo();
   const connected = dbInfo.configured ? await pingDatabase() : false;
-  response.json({
-    ok: true,
+  const status = dbInfo.configured && !connected ? 503 : 200;
+  response.status(status).json({
+    ok: status === 200,
     database: {
       ...dbInfo,
       connected,
@@ -47,9 +55,8 @@ app.get("/api/health", async (_request: Request, response: Response) => {
                 ENV.twilioAuthToken &&
                 ENV.twilioPhoneNumber
             )
-          : true,
+          : !ENV.isProduction,
       google: Boolean(ENV.googleClientId && ENV.googleClientSecret),
-      apple: Boolean(ENV.appleClientId),
       emailSmtp: Boolean(ENV.smtpHost && ENV.smtpUser && ENV.smtpPass),
     },
     llm: {

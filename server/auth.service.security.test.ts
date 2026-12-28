@@ -39,15 +39,21 @@ vi.mock("./db", () => db);
 vi.mock("./auth/providers", () => providers);
 
 import {
+  hashChallenge,
+  hashPassword,
   requestPhoneOtp,
+  signInWithEmail,
   signUpWithEmail,
   verifyEmailCode,
+  verifyPassword,
   verifyPhoneOtp,
 } from "./auth/service";
+import { resetRateLimitsForTest } from "./rateLimit";
 
 describe("authentication challenge security", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetRateLimitsForTest();
     db.getUserByPhone.mockResolvedValue(undefined);
     db.createLocalUser.mockResolvedValue({ id: 42 });
     providers.otpSend.mockResolvedValue({ providerMessageId: "otp" });
@@ -166,10 +172,7 @@ describe("authentication challenge security", () => {
   });
 
   it("persists email verification and sends a confirmation email before returning the user", async () => {
-    const challengeHash = crypto
-      .createHash("sha256")
-      .update("123456")
-      .digest("hex");
+    const challengeHash = hashChallenge("123456");
     const user = { id: 7, email: "athlete@example.com", name: "Alex" };
     db.getLatestActiveChallenge.mockResolvedValueOnce({
       id: 14,
@@ -189,6 +192,26 @@ describe("authentication challenge security", () => {
       "Alex",
       "email"
     );
+  });
+
+  it("uses keyed HMAC-SHA256 for OTP hashes, OWASP scrypt params for passwords, and rate limits login attempts", async () => {
+    const rawSha = crypto.createHash("sha256").update("123456").digest("hex");
+    expect(hashChallenge("123456")).not.toBe(rawSha);
+
+    const encoded = await hashPassword("StrongPass1!");
+    expect(encoded.startsWith("scrypt$131072$8$1$")).toBe(true);
+    expect(await verifyPassword("StrongPass1!", encoded)).toBe(true);
+    expect(await verifyPassword("WrongPass1!", encoded)).toBe(false);
+
+    db.getUserByEmail.mockResolvedValue(undefined);
+    for (let i = 0; i < 8; i++) {
+      await expect(
+        signInWithEmail("brute@example.com", "WrongPass1!")
+      ).rejects.toThrow("Invalid email or password");
+    }
+    await expect(
+      signInWithEmail("brute@example.com", "WrongPass1!")
+    ).rejects.toThrow("Too many sign-in attempts");
   });
 
   it("rejects an email verification challenge after the maximum attempts", async () => {

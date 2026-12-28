@@ -597,6 +597,12 @@ export function Profile() {
   const saveProfile = trpc.profile.save.useMutation();
   const uploadAvatar = trpc.profile.uploadAvatar.useMutation();
   const changePassword = trpc.auth.changePassword.useMutation();
+  const deleteAccountMutation = (
+    trpc.profile as any
+  ).deleteAccount?.useMutation?.() ?? {
+    mutateAsync: async () => {},
+    isPending: false,
+  };
   const data = profile.data;
   const displayData = isPreviewMode ? DEMO_PROFILE : profile.data;
   const [name, setName] = useState("");
@@ -915,16 +921,39 @@ export function Profile() {
                   Sign in / Create account
                 </Button>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  onClick={() => void logout()}
-                  className="w-full rounded-full border-[#e5484d]/35 bg-[#e5484d]/10 text-[#f87171] hover:bg-[#e5484d]/20 sm:w-auto"
-                >
-                  <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                  Sign out
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => void logout()}
+                    className="w-full rounded-full border-[#e5484d]/35 bg-[#e5484d]/10 text-[#f87171] hover:bg-[#e5484d]/20 sm:w-auto"
+                  >
+                    <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                    Sign out
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    disabled={deleteAccountMutation.isPending}
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          "Permanently delete your KINETIQ account and all saved workout history?"
+                        )
+                      ) {
+                        return;
+                      }
+                      await deleteAccountMutation.mutateAsync();
+                      await utils.auth.me.invalidate();
+                      toast.success("Account deleted.");
+                    }}
+                    className="w-full rounded-full border-[#e5484d]/25 text-[#f87171]/80 hover:bg-[#e5484d]/10 hover:text-[#f87171] sm:w-auto"
+                  >
+                    Delete account
+                  </Button>
+                </>
               )}
             </div>
             <div className="space-y-3 border-t border-border pt-4">

@@ -580,10 +580,13 @@ function navigateTo(path: string) {
 }
 
 async function flushUi() {
-  await act(async () => {
-    await Promise.resolve();
-    await new Promise(resolve => setTimeout(resolve, 15));
-  });
+  for (let attempt = 0; attempt < 25; attempt++) {
+    await act(async () => {
+      await Promise.resolve();
+      await new Promise(resolve => setTimeout(resolve, 25));
+    });
+    if (!container?.textContent?.includes("Loading...")) break;
+  }
 }
 
 describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)", () => {
@@ -736,10 +739,11 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
       })
     ).toBeNull();
 
-    // Header Sign in button opens auth modal anytime over /exercises
+    // Header Sign in button (plus persistent Demo data banner) opens auth modal anytime over /exercises
+    expect(container.textContent).toMatch(/Demo data/i);
     await act(async () => {
       fireEvent.click(
-        within(container).getByRole("button", { name: /Sign in/i })
+        within(container).getAllByRole("button", { name: /Sign in/i })[0]
       );
     });
     await flushUi();
@@ -795,7 +799,7 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
       ["/profile", /Athlete account/i],
       ["/settings", /Wearable & health readiness sync/i],
       ["/onboarding", /Build your training profile/i],
-      ["/reserved-feature", /Reserved route/i],
+      ["/reserved-feature", /Page not found/i],
       ["/404", /Page not found/i],
       ["/unknown/nested/route", /Page not found/i],
     ];

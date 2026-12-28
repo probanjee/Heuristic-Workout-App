@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const ENV = {
   appId: process.env.VITE_APP_ID || "kinetiq",
   cookieSecret:
@@ -43,3 +45,33 @@ export const ENV = {
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   resendFromEmail: process.env.RESEND_FROM_EMAIL ?? "",
 };
+
+const prodEnvSchema = z.object({
+  databaseUrl: z
+    .string()
+    .min(1, "DATABASE_URL is required in production"),
+  cookieSecret: z
+    .string()
+    .min(32, "JWT_SECRET must be at least 32 characters in production"),
+});
+
+export function validateProductionEnv(): string[] {
+  if (!ENV.isProduction) return [];
+  const parsed = prodEnvSchema.safeParse({
+    databaseUrl: ENV.databaseUrl,
+    cookieSecret: ENV.cookieSecret,
+  });
+  const errors = parsed.success
+    ? []
+    : parsed.error.issues.map(issue => issue.message);
+  if (
+    ENV.authMode === "mock" ||
+    ENV.authOtpMode === "mock" ||
+    ENV.authEmailMode === "mock"
+  ) {
+    errors.push(
+      "Mock auth modes (AUTH_MODE/AUTH_OTP_MODE/AUTH_EMAIL_MODE=mock) are disabled in production"
+    );
+  }
+  return errors;
+}

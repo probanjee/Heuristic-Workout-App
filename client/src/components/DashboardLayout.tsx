@@ -254,10 +254,50 @@ function DashboardLayoutContent({
   const completedTotal = isSandboxBanner
     ? 14
     : (progressSummary.data?.completedSessions ?? 0);
-  const todayChip = new Date().toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
+  const mainRef = useRef<HTMLElement>(null);
+  const initialMountRef = useRef(true);
+  const profileQuery = trpc.profile.get.useQuery(undefined, {
+    enabled: !isSandboxBanner,
+    retry: false,
   });
+
+  useEffect(() => {
+    const label = activeMenuItem?.label ?? "KINETIQ";
+    document.title =
+      location === "/" ? "KINETIQ — Adaptive Fitness" : `${label} — KINETIQ`;
+    if (initialMountRef.current) {
+      initialMountRef.current = false;
+      return;
+    }
+    mainRef.current?.focus({ preventScroll: true });
+  }, [activeMenuItem?.label, location]);
+
+  useEffect(() => {
+    if (
+      isSandboxBanner ||
+      profileQuery.isLoading ||
+      !profileQuery.data ||
+      profileQuery.data.onboardingCompleted
+    ) {
+      return;
+    }
+    if (location === "/onboarding" || location !== "/") return;
+    try {
+      if (window.sessionStorage.getItem("kinetiq-onboard-prompted") === "1") {
+        return;
+      }
+      window.sessionStorage.setItem("kinetiq-onboard-prompted", "1");
+    } catch {
+      return;
+    }
+    setLocation("/onboarding");
+  }, [
+    isSandboxBanner,
+    location,
+    profileQuery.data,
+    profileQuery.isLoading,
+    setLocation,
+  ]);
 
   useEffect(() => {
     const syncQueueCount = () => {
@@ -280,6 +320,7 @@ function DashboardLayoutContent({
             actualReps: item.actualReps,
             loadKg: item.loadKg,
             perceivedExertion: item.perceivedExertion,
+            clientEventId: item.id,
           });
           removeOfflineSetById(item.id);
           synced += 1;
@@ -427,6 +468,12 @@ function DashboardLayoutContent({
       </div>
 
       <SidebarInset className="min-w-0 bg-background">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#c6ff38] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0b0c0e]"
+        >
+          Skip to main content
+        </a>
         <div
           className={`top-0 z-30 w-full px-2.5 pt-2.5 pb-1 sm:px-5 sm:pt-3 ${
             location === "/"
@@ -437,7 +484,7 @@ function DashboardLayoutContent({
           <header className="pointer-events-auto mx-auto flex h-12 max-w-[1460px] items-center justify-between gap-2 rounded-full bg-[#c6ff38] px-3 text-[#0b0c0e] shadow-[0_12px_32px_rgba(0,0,0,0.48)] sm:h-[52px] sm:px-5">
             <div className="flex min-w-0 items-center gap-1 lg:gap-4">
               <SidebarTrigger
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/10 focus-visible:ring-[#0b0c0e]/40"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
                 aria-label="Open Menu"
               >
                 <Menu className="h-4 w-4" strokeWidth={2} />
@@ -495,20 +542,23 @@ function DashboardLayoutContent({
               <Link
                 href="/notifications"
                 aria-label="Notifications"
-                className="hidden h-8 w-8 items-center justify-center rounded-full text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/10 sm:inline-flex"
+                className="hidden h-11 w-11 items-center justify-center rounded-full text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e] sm:inline-flex"
               >
                 <Bell className="h-4 w-4" strokeWidth={1.9} />
               </Link>
               <Link
                 href="/consistency"
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0b0c0e]/10 px-2.5 font-mono text-xs font-semibold text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/18"
-                aria-label="Consistency streak"
+                className="inline-flex h-11 items-center gap-1 rounded-full bg-[#0b0c0e]/10 px-3 font-mono text-xs font-semibold text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
+                aria-label={
+                  isSandboxBanner ? "Demo streak" : "Consistency streak"
+                }
               >
                 <Zap
                   className="h-3.5 w-3.5 fill-[#0b0c0e] text-[#0b0c0e]"
                   strokeWidth={1.75}
                 />
                 <span className="tabular-nums">
+                  {isSandboxBanner ? "Demo " : ""}
                   {streakDays > 0 ? streakDays : completedTotal}
                 </span>
               </Link>
@@ -516,7 +566,7 @@ function DashboardLayoutContent({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0b0c0e] px-3 text-xs font-semibold text-[#c6ff38] transition-colors hover:bg-[#17191e]"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#0b0c0e] px-3.5 text-xs font-semibold text-[#c6ff38] transition-colors hover:bg-[#17191e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
                 >
                   <UserRound className="h-3.5 w-3.5" strokeWidth={2} />
                   <span>Sign in</span>
@@ -525,20 +575,42 @@ function DashboardLayoutContent({
                 <Link
                   href="/profile"
                   aria-label="Account"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0b0c0e] text-[#c6ff38] transition-colors hover:bg-[#17191e]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0b0c0e] text-[#c6ff38] transition-colors hover:bg-[#17191e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
                 >
                   <UserRound className="h-4 w-4" strokeWidth={1.9} />
                 </Link>
               )}
             </div>
           </header>
+          {isSandboxBanner ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-auto mx-auto mt-1.5 flex max-w-[1460px] flex-wrap items-center justify-center gap-2 rounded-full border border-white/12 bg-[#17191e]/92 px-3.5 py-1.5 text-center text-xs text-[#d4d4d8] backdrop-blur-md"
+            >
+              <span>
+                Demo data — sign in to save your real workouts, history, and
+                streak
+              </span>
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="font-semibold text-[#c6ff38] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c6ff38]"
+              >
+                Sign in
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <main
+          id="main-content"
+          ref={mainRef}
+          tabIndex={-1}
           className={
             location === "/"
-              ? "w-full flex-1 pb-24 md:pb-0"
-              : "mx-auto w-full max-w-[1440px] flex-1 px-3.5 pt-4 pb-28 sm:px-6 sm:pt-6 md:pb-12 lg:px-8"
+              ? "w-full flex-1 pb-24 outline-none md:pb-0"
+              : "mx-auto w-full max-w-[1440px] flex-1 px-3.5 pt-4 pb-28 outline-none sm:px-6 sm:pt-6 md:pb-12 lg:px-8"
           }
         >
           {children}

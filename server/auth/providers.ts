@@ -249,9 +249,9 @@ export function getOtpProvider(): OtpProvider {
     ENV.twilioAuthToken &&
     ENV.twilioPhoneNumber;
   if (configured) return new TwilioOtpProvider();
-  if (ENV.isProduction && ENV.authOtpMode === "production")
+  if (ENV.isProduction)
     throw new Error(
-      "Twilio credentials are required for production phone verification"
+      "Twilio credentials are required for production phone verification (mock OTP is disabled in production)"
     );
   return new MockOtpProvider();
 }
@@ -262,6 +262,9 @@ export function getEmailProvider(): EmailProvider {
   const hasResend = Boolean(ENV.resendApiKey && ENV.resendFromEmail);
 
   if (mode === "mock") {
+    if (ENV.isProduction) {
+      throw new Error("Mock email provider is disabled in production");
+    }
     return new MockEmailProvider();
   }
   if (mode === "smtp") {
@@ -287,9 +290,9 @@ export function getEmailProvider(): EmailProvider {
   if (mode === "" && hasSmtp) {
     return new SmtpEmailProvider();
   }
-  if (ENV.isProduction && mode === "production") {
+  if (ENV.isProduction) {
     throw new Error(
-      "SMTP or Resend credentials are required for production email delivery"
+      "SMTP or Resend credentials are required for production email delivery (mock email is disabled in production)"
     );
   }
   return new MockEmailProvider();

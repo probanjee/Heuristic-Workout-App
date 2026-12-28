@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
+import { COOKIE_NAME, SEVEN_DAYS_MS } from "@shared/const";
 import { hasConfiguredLlmProvider, invokeLLM } from "./_core/llm";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { sdk } from "./_core/sdk";
@@ -14,8 +14,10 @@ import {
 } from "./auth/service";
 import {
   appendCoachMessage,
+  bumpUserSessionVersion,
   clearCoachMessages,
   completeDailyWorkout,
+  deleteUserAccount,
   getCoachMessages,
   getExerciseCatalog,
   getExerciseMix,
@@ -31,17 +33,19 @@ import {
 import { buildDailyRecommendation } from "./recommendations";
 import { generateDailyWorkout } from "./workoutEngine";
 import { storagePut } from "./storage";
+import { checkRateLimit } from "./rateLimit";
 
 async function setSessionCookie(
   ctx: { req: any; res: any },
-  user: { openId: string; name: string | null }
+  user: { openId: string; name: string | null; sessionVersion?: number }
 ): Promise<{ success: true }> {
   const token = await sdk.createSessionToken(user.openId, {
     name: user.name ?? "",
+    sv: user.sessionVersion ?? 0,
   });
   ctx.res.cookie(COOKIE_NAME, token, {
     ...getSessionCookieOptions(ctx.req),
-    maxAge: ONE_YEAR_MS,
+    maxAge: SEVEN_DAYS_MS,
   });
   return { success: true };
 }
@@ -93,6 +97,7 @@ export const workoutSetInput = z.object({
   actualReps: z.number().int().min(0).max(500),
   loadKg: z.number().int().min(0).max(1000).optional(),
   perceivedExertion: z.number().int().min(1).max(10).optional(),
+  clientEventId: z.string().min(1).max(128).optional(),
 });
 
 export const workoutCompletionInput = z.object({
@@ -107,6 +112,12 @@ export const appRouter = router({
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      return { success: true } as const;
+    }),
+    logoutAll: protectedProcedure.mutation(async ({ ctx }) => {
+      await bumpUserSessionVersion(ctx.user.id);
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
@@ -190,6 +201,12 @@ export const appRouter = router({
         ...profile,
         onboardingCompleted: onboardingCompleted ? 1 : 0,
       });
+    }),
+    deleteAccount: protectedProcedure.mutation(async ({ ctx }) => {
+      await deleteUserAccount(ctx.user.id);
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      return { success: true } as const;
     }),
   }),
   notifications: router({
@@ -277,6 +294,13 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ ctx, input }) => {
+        const limit = checkRateLimit(`coach:${ctx.user.id}`, 20, 60_000);
+        if (!limit.allowed) {
+          throw new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message: `Coach rate limit reached. Try again in ${limit.retryAfterSec}s.`,
+          });
+        }
         const profile = await getUserProfile(ctx.user.id);
         const plan = generateDailyWorkout(profile);
         const focusExercise =

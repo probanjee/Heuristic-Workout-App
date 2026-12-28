@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
+import { ENV } from "../_core/env";
+import { checkRateLimit } from "../rateLimit";
 import {
   consumeAuthChallenge,
   createAuthChallenge,
@@ -62,13 +64,61 @@ function assertValidPhone(phone: string) {
   }
 }
 
+// OWASP scrypt parameters (N=2^17, r=8, p=1) stored inline for future migration.
+const SCRYPT_N = 131072;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_KEYLEN = 64;
+const SCRYPT_MAXMEM = 256 * 1024 * 1024;
+
+function scryptAsync(
+  password: string,
+  salt: string,
+  keylen: number,
+  options?: crypto.ScryptOptions
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, options ?? {}, (err, key) => {
+      if (err) reject(err);
+      else resolve(key);
+    });
+  });
+}
+
 export async function hashPassword(password: string) {
   const salt = crypto.randomBytes(16).toString("hex");
-  const derivedKey = (await scrypt(password, salt, 64)) as Buffer;
-  return `${salt}:${derivedKey.toString("hex")}`;
+  const derivedKey = await scryptAsync(password, salt, SCRYPT_KEYLEN, {
+    N: SCRYPT_N,
+    r: SCRYPT_R,
+    p: SCRYPT_P,
+    maxmem: SCRYPT_MAXMEM,
+  });
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt}$${derivedKey.toString("hex")}`;
 }
 
 export async function verifyPassword(password: string, encodedHash: string) {
+  if (encodedHash.startsWith("scrypt$")) {
+    const parts = encodedHash.split("$");
+    if (parts.length !== 6) return false;
+    const [, nStr, rStr, pStr, salt, storedHex] = parts;
+    const N = Number(nStr);
+    const r = Number(rStr);
+    const p = Number(pStr);
+    if (!Number.isInteger(N) || !Number.isInteger(r) || !Number.isInteger(p) || !salt || !storedHex) {
+      return false;
+    }
+    const stored = Buffer.from(storedHex, "hex");
+    const derivedKey = await scryptAsync(password, salt, stored.length, {
+      N,
+      r,
+      p,
+      maxmem: SCRYPT_MAXMEM,
+    });
+    return (
+      stored.length === derivedKey.length &&
+      crypto.timingSafeEqual(stored, derivedKey)
+    );
+  }
   const [salt, storedHex] = encodedHash.split(":");
   if (!salt || !storedHex) return false;
   const derivedKey = (await scrypt(password, salt, 64)) as Buffer;
@@ -83,8 +133,9 @@ function createChallengeCode() {
   return crypto.randomInt(100000, 1000000).toString();
 }
 
-function hashChallenge(code: string) {
-  return crypto.createHash("sha256").update(code).digest("hex");
+export function hashChallenge(code: string) {
+  const key = ENV.cookieSecret || "dev-only-otp-hmac-key";
+  return crypto.createHmac("sha256", key).update(code).digest("hex");
 }
 
 async function assertResendAllowed(
@@ -112,10 +163,14 @@ export async function signUpWithEmail(input: {
   }
   assertStrongPassword(input.password);
   if (await getUserByEmail(normalizedEmail)) {
-    throw new Error("An account with this email already exists");
+    throw new Error(
+      "Unable to complete registration with this email. If you already have an account, sign in or reset your password."
+    );
   }
   if (normalizedPhone && (await getUserByPhone(normalizedPhone))) {
-    throw new Error("An account with this phone number already exists");
+    throw new Error(
+      "Unable to complete registration with this phone number. Try signing in instead."
+    );
   }
 
   let parsedBirthDate: Date | null = null;
@@ -152,7 +207,14 @@ export async function signUpWithEmail(input: {
 }
 
 export async function signInWithEmail(email: string, password: string) {
-  const user = await getUserByEmail(normalizeEmail(email));
+  const normalizedEmail = normalizeEmail(email);
+  const limit = checkRateLimit(`login:${normalizedEmail}`, 8, 15 * 60_000);
+  if (!limit.allowed) {
+    throw new Error(
+      `Too many sign-in attempts. Try again in ${limit.retryAfterSec} seconds.`
+    );
+  }
+  const user = await getUserByEmail(normalizedEmail);
   if (
     !user?.passwordHash ||
     !(await verifyPassword(password, user.passwordHash))

@@ -17,7 +17,8 @@ import { handleReminderCallback } from "../scheduled/reminders";
 import { handleStreakAlertCallback } from "../scheduled/streaks";
 import { getDatabaseProviderInfo, pingDatabase } from "../db";
 import { hasConfiguredLlmProvider } from "./llm";
-import { ENV } from "./env";
+import { ENV, validateProductionEnv } from "./env";
+import { apiRateLimiter } from "../rateLimit";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -39,6 +40,11 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 }
 
 async function startServer() {
+  const envErrors = validateProductionEnv();
+  if (envErrors.length > 0) {
+    console.error("[Env] Production validation failed:", envErrors);
+    process.exit(1);
+  }
   const app = express();
   const server = createServer(app);
   app.disable("x-powered-by");
@@ -48,13 +54,15 @@ async function startServer() {
   });
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ limit: "1mb", extended: true }));
+  app.use("/api/", apiRateLimiter);
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   app.get("/api/health", async (_request: Request, response: Response) => {
     const dbInfo = getDatabaseProviderInfo();
     const connected = dbInfo.configured ? await pingDatabase() : false;
-    response.json({
-      ok: true,
+    const status = dbInfo.configured && !connected ? 503 : 200;
+    response.status(status).json({
+      ok: status === 200,
       database: {
         ...dbInfo,
         connected,

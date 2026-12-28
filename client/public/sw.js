@@ -2,9 +2,8 @@ const CACHE_NAME = "kinetiq-pwa-v1";
 const PRECACHE_ASSETS = [
   "/",
   "/manifest.webmanifest",
+  "/icons/icon-192.png",
   "/icons/icon.svg",
-  "/images/hero-workout-bg.jpg",
-  "/images/stage-training-bg.jpg",
 ];
 
 self.addEventListener("install", event => {
