@@ -88,14 +88,14 @@ it("maps tutorial media across the complete exercise catalog", () => {
     VERIFIED_EXERCISES.map(exercise => exercise.tutorialMedia?.src)
   ).toEqual(
     expect.arrayContaining([
-      "/fitness-storage/squats_0c27dda3.gif",
-      "/fitness-storage/pushups_1aaeb7ee.gif",
-      "/fitness-storage/reverse-lunge_944df161.gif",
-      "/fitness-storage/upward-row_e2e2fa37.gif",
-      "/fitness-storage/overhead-press_646ec757.gif",
-      "/fitness-storage/deadlift_67146115.gif",
-      "/fitness-storage/plank-gymvisual_f5f1daae.gif",
-      "/fitness-storage/band-row_88fc93a7.gif",
+      "/exercises/bodyweight-squat.gif",
+      "/exercises/push-up.gif",
+      "/exercises/reverse-lunge.gif",
+      "/exercises/dumbbell-row.gif",
+      "/exercises/dumbbell-shoulder-press.gif",
+      "/exercises/dumbbell-deadlift.gif",
+      "/exercises/plank.gif",
+      "/exercises/band-row.gif",
     ])
   );
 });

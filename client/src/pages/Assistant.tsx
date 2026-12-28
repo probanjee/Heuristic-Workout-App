@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearch } from "wouter";
-import { ArrowLeft, Clock3, Dumbbell } from "lucide-react";
+import { ArrowLeft, Clock3, Dumbbell, Volume2, VolumeX } from "lucide-react";
 import { AIChatBox, type Message } from "@/components/AIChatBox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { usePreviewMode } from "@/contexts/PreviewContext";
 import { trpc } from "@/lib/trpc";
 import { formatReasonLabel } from "@/lib/trainingCopy";
+import {
+  type CoachVoiceGender,
+  loadVoiceCoachSettings,
+  saveVoiceCoachSettings,
+  speakCoachLine,
+  stopCoachSpeech,
+} from "@/lib/voiceCoach";
 
 const THREAD_STORAGE_KEY = "heuristic-coach-thread-v1";
 
@@ -19,6 +26,9 @@ export default function Assistant() {
 
   const [focusExerciseSlug, setFocusExerciseSlug] = useState<string | undefined>(
     initialExercise
+  );
+  const [voiceSettings, setVoiceSettings] = useState(() =>
+    loadVoiceCoachSettings()
   );
   const [messages, setMessages] = useState<Message[]>(() => {
     try {
@@ -77,11 +87,15 @@ export default function Assistant() {
   }, [messages]);
 
   const ask = trpc.assistant.ask.useMutation({
-    onSuccess: answer =>
+    onSuccess: answer => {
       setMessages(current => [
         ...current,
         { role: "assistant", content: answer },
-      ]),
+      ]);
+      if (voiceSettings.enabled && voiceSettings.autoSpeakReplies) {
+        speakCoachLine(answer, voiceSettings.gender);
+      }
+    },
     onError: error =>
       setMessages(current => [
         ...current,
@@ -93,6 +107,16 @@ export default function Assistant() {
         },
       ]),
   });
+
+  useEffect(() => {
+    saveVoiceCoachSettings(voiceSettings);
+  }, [voiceSettings]);
+
+  useEffect(() => {
+    return () => {
+      stopCoachSpeech();
+    };
+  }, []);
 
   const send = (content: string, overrideExerciseSlug?: string) => {
     const history = messages
@@ -320,6 +344,76 @@ export default function Assistant() {
                   </div>
                 </>
               )}
+
+              <div className="border-t border-border pt-4">
+                <p className="font-mono text-xs text-muted-foreground">
+                  Voice assistant
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label="Voice assistant gender"
+                  className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-full border border-border bg-secondary p-0.5 text-xs"
+                >
+                  {(["female", "male"] as CoachVoiceGender[]).map(gender => {
+                    const active = voiceSettings.gender === gender;
+                    return (
+                      <button
+                        key={gender}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => {
+                          setVoiceSettings(current => ({
+                            ...current,
+                            enabled: true,
+                            gender,
+                          }));
+                          speakCoachLine(
+                            gender === "female"
+                              ? "Female voice assistant ready."
+                              : "Male voice assistant ready.",
+                            gender
+                          );
+                        }}
+                        className={`h-8 rounded-full font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135] ${
+                          active
+                            ? "bg-[#b4f135] text-[#0b0c0e]"
+                            : "text-[#d4d4d8] hover:text-foreground"
+                        }`}
+                      >
+                        {gender}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={voiceSettings.autoSpeakReplies}
+                  onClick={() => {
+                    setVoiceSettings(current => {
+                      const nextAuto = !current.autoSpeakReplies;
+                      if (!nextAuto) stopCoachSpeech();
+                      return {
+                        ...current,
+                        enabled: true,
+                        autoSpeakReplies: nextAuto,
+                      };
+                    });
+                  }}
+                  className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-full border border-border bg-background text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  {voiceSettings.autoSpeakReplies ? (
+                    <Volume2 className="h-3.5 w-3.5 text-[#b4f135]" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                  <span>
+                    {voiceSettings.autoSpeakReplies
+                      ? "Auto-speak replies on"
+                      : "Auto-speak replies off"}
+                  </span>
+                </button>
+              </div>
 
               {activeProfile && (
                 <div className="border-t border-border pt-4 font-mono text-xs text-muted-foreground">

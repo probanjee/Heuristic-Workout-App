@@ -67,10 +67,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Drive through the whole foot to stand.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/squats_0c27dda3.gif",
-      sourceUrl: "https://commons.wikimedia.org/wiki/File:Squats-4-1.gif",
-      attribution: "Everkinetic · Wikimedia Commons",
-      license: "CC BY-SA 3.0",
+      src: "/exercises/bodyweight-squat.gif",
+      sourceUrl:
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Bodyweight_Squat",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
   {
@@ -92,10 +93,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Press the floor away without flaring your elbows.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/pushups_1aaeb7ee.gif",
-      sourceUrl: "https://commons.wikimedia.org/wiki/File:Pushups.gif",
-      attribution: "Wensceslao · Wikimedia Commons",
-      license: "CC BY-SA 4.0",
+      src: "/exercises/push-up.gif",
+      sourceUrl:
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Pushups",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
   {
@@ -117,12 +119,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Push through the front foot and return to standing.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/reverse-lunge_944df161.gif",
+      src: "/exercises/reverse-lunge.gif",
       sourceUrl:
-        "https://commons.wikimedia.org/wiki/File:Lunge-CDC_strength_training_for_older_adults.gif",
-      attribution:
-        "Centers for Disease Control and Prevention · Wikimedia Commons",
-      license: "Public domain",
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Bodyweight_Walking_Lunge",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
   {
@@ -144,12 +145,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Lower the weight slowly and repeat on the other side.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/upward-row_e2e2fa37.gif",
+      src: "/exercises/dumbbell-row.gif",
       sourceUrl:
-        "https://commons.wikimedia.org/wiki/File:Upward_row-CDC_strength_training_for_older_adults.gif",
-      attribution:
-        "Centers for Disease Control and Prevention · Wikimedia Commons",
-      license: "Public domain",
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/One-Arm_Dumbbell_Row",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
   {
@@ -171,12 +171,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Lower under control until the elbows are just below the shoulders.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/overhead-press_646ec757.gif",
+      src: "/exercises/dumbbell-shoulder-press.gif",
       sourceUrl:
-        "https://commons.wikimedia.org/wiki/File:Overhead_press-CDC_strength_training_for_older_adults.gif",
-      attribution:
-        "Centers for Disease Control and Prevention · Wikimedia Commons",
-      license: "Public domain",
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Dumbbell_Shoulder_Press",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
   {
@@ -198,11 +197,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Stand by driving the hips forward, not by leaning back.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/deadlift_67146115.gif",
+      src: "/exercises/dumbbell-deadlift.gif",
       sourceUrl:
-        "https://commons.wikimedia.org/wiki/File:Man_Lifting_Barbell_Deadlift_GIF_Animation_Loop.gif",
-      attribution: "Videoplasty.com · Wikimedia Commons",
-      license: "CC BY-SA 4.0",
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Stiff-Legged_Dumbbell_Deadlift",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
   {
@@ -225,12 +224,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Keep the ribs stacked over the pelvis while breathing steadily.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/plank-gymvisual_f5f1daae.gif",
+      src: "/exercises/plank.gif",
       sourceUrl:
-        "https://github.com/hasaneyldrm/exercises-dataset/blob/main/data/exercises.json",
-      attribution: "GymVisual · used with attribution and usage notice",
-      license:
-        "Third-party media © GymVisual; dataset record 2135-VBAWRPG; source terms apply",
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Plank",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
   {
@@ -252,11 +250,11 @@ export const VERIFIED_EXERCISES: CatalogExercise[] = [
       "Pause briefly, then return with control.",
     ],
     tutorialMedia: {
-      src: "/fitness-storage/band-row_88fc93a7.gif",
+      src: "/exercises/band-row.gif",
       sourceUrl:
-        "https://commons.wikimedia.org/wiki/File:Bent_over_rows_with_resistance_bands_01.gif",
-      attribution: "GyorgyGajdos · Wikimedia Commons",
-      license: "CC BY-SA 4.0",
+        "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Seated_Cable_Rows",
+      attribution: "free-exercise-db",
+      license: "Public domain · Unlicense",
     },
   },
 ];

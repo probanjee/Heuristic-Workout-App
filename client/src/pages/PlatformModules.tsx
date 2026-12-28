@@ -152,7 +152,18 @@ export function Exercises() {
       )}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {exercises.map(exercise => (
-          <Surface key={exercise.id}>
+          <Surface key={exercise.id} className="overflow-hidden">
+            <div className="relative overflow-hidden border-b border-border bg-[#0f1115]">
+              <img
+                src={`/exercises/${exercise.slug}.gif`}
+                alt={`${exercise.name} exercise demonstration`}
+                loading="lazy"
+                className="aspect-[3/2] w-full object-cover"
+                onError={event => {
+                  event.currentTarget.parentElement?.classList.add("hidden");
+                }}
+              />
+            </div>
             <CardHeader className="p-5 pb-3">
               <div className="flex items-start justify-between gap-3">
                 <CardTitle className="text-base font-semibold text-foreground">

@@ -25,6 +25,13 @@ import { usePreviewMode } from "@/contexts/PreviewContext";
 import { enqueueOfflineSet } from "@/lib/offlineQueue";
 import { trpc } from "@/lib/trpc";
 import { formatReasonLabel } from "@/lib/trainingCopy";
+import {
+  type CoachVoiceGender,
+  loadVoiceCoachSettings,
+  saveVoiceCoachSettings,
+  speakCoachLine,
+  stopCoachSpeech,
+} from "@/lib/voiceCoach";
 import { toast } from "sonner";
 
 type Session = NonNullable<
@@ -98,6 +105,9 @@ function AnimatedExerciseGuide({
   };
 }) {
   const [mediaFailed, setMediaFailed] = useState(false);
+  useEffect(() => {
+    setMediaFailed(false);
+  }, [tutorialMedia?.src]);
   const showMedia = Boolean(tutorialMedia && !mediaFailed);
 
   return (
@@ -176,7 +186,13 @@ export default function Workout() {
   const [intervalAnnouncement, setIntervalAnnouncement] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [spotlightMediaFailed, setSpotlightMediaFailed] = useState(false);
-  const [audioCuesEnabled, setAudioCuesEnabled] = useState(true);
+  const [initialVoiceSettings] = useState(() => loadVoiceCoachSettings());
+  const [audioCuesEnabled, setAudioCuesEnabled] = useState(
+    initialVoiceSettings.enabled
+  );
+  const [coachGender, setCoachGender] = useState<CoachVoiceGender>(
+    initialVoiceSettings.gender
+  );
   const [loggedSets, setLoggedSets] = useState<Record<string, number>>({});
   const [reps, setReps] = useState<Record<string, string>>({});
   const [load, setLoad] = useState<Record<string, string>>({});
@@ -200,6 +216,12 @@ export default function Workout() {
   const logSet = trpc.workout.logSet.useMutation();
   const complete = trpc.workout.complete.useMutation({
     onSuccess: async () => {
+      if (audioCuesEnabled) {
+        speakCoachLine(
+          "Workout complete. Great session, everything is saved.",
+          coachGender
+        );
+      }
       await Promise.all([
         utils.history.list.invalidate(),
         utils.progress.summary.invalidate(),
@@ -211,6 +233,21 @@ export default function Workout() {
     },
   });
   const isSessionComplete = complete.isSuccess;
+
+  useEffect(() => {
+    const current = loadVoiceCoachSettings();
+    saveVoiceCoachSettings({
+      ...current,
+      enabled: audioCuesEnabled,
+      gender: coachGender,
+    });
+  }, [audioCuesEnabled, coachGender]);
+
+  useEffect(() => {
+    return () => {
+      stopCoachSpeech();
+    };
+  }, []);
 
   const sessionWorkout = session?.workout;
   const completedExercises =
@@ -240,13 +277,32 @@ export default function Workout() {
         const prev = current[activeExerciseTimer] ?? 0;
         const nextValue = Math.max(0, prev - 1);
         const cueKey = `${activeExerciseTimer}:${nextValue}`;
+        const activeTarget =
+          plan?.exercises.find(ex => ex.slug === activeExerciseTimer)
+            ?.targetSeconds ?? 0;
+        if (
+          activeTarget >= 20 &&
+          nextValue === Math.floor(activeTarget / 2) &&
+          lastCueSecondRef.current !== cueKey
+        ) {
+          lastCueSecondRef.current = cueKey;
+          if (audioCuesEnabled) {
+            speakCoachLine("Halfway there. Keep breathing.", coachGender);
+          }
+        }
         if (nextValue > 0 && nextValue <= 3 && lastCueSecondRef.current !== cueKey) {
           lastCueSecondRef.current = cueKey;
           triggerHapticAndSound("tick", audioCuesEnabled);
+          if (audioCuesEnabled) {
+            speakCoachLine(String(nextValue), coachGender);
+          }
         }
         if (prev > 0 && nextValue === 0) {
           lastCueSecondRef.current = cueKey;
           triggerHapticAndSound("complete", audioCuesEnabled);
+          if (audioCuesEnabled) {
+            speakCoachLine("Interval complete. Log your set.", coachGender);
+          }
           toast.success("Interval complete — log your set.");
           setIntervalAnnouncement("Interval complete. Log your set.");
           setActiveExerciseTimer(null);
@@ -255,7 +311,7 @@ export default function Workout() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [activeExerciseTimer, audioCuesEnabled]);
+  }, [activeExerciseTimer, audioCuesEnabled, coachGender, plan?.exercises]);
 
   useEffect(() => {
     if (!sessionWorkout || isPreviewMode) return;
@@ -419,6 +475,13 @@ export default function Workout() {
           setSessionStartedAt(Date.now());
           setElapsedSeconds(0);
           setTimerPaused(false);
+          if (audioCuesEnabled && plan.exercises[0]) {
+            const first = plan.exercises[0];
+            speakCoachLine(
+              `Session started. First up, ${first.name}. ${first.sets} sets.`,
+              coachGender
+            );
+          }
         }
       },
     });
@@ -438,7 +501,13 @@ export default function Workout() {
         setNumber >= exercise.sets &&
         activeIndex < plan.exercises.length - 1
       ) {
+        const upcoming = plan.exercises[activeIndex + 1];
+        if (audioCuesEnabled && upcoming) {
+          speakCoachLine(`Set complete. Next up, ${upcoming.name}.`, coachGender);
+        }
         setActiveIndex(current => current + 1);
+      } else if (audioCuesEnabled) {
+        speakCoachLine("Set logged.", coachGender);
       }
       return;
     }
@@ -481,7 +550,16 @@ export default function Workout() {
           setNumber >= exercise.sets &&
           activeIndex < plan.exercises.length - 1
         ) {
+          const upcoming = plan.exercises[activeIndex + 1];
+          if (audioCuesEnabled && upcoming) {
+            speakCoachLine(
+              `Set complete. Next up, ${upcoming.name}.`,
+              coachGender
+            );
+          }
           setActiveIndex(current => current + 1);
+        } else if (audioCuesEnabled) {
+          speakCoachLine("Set logged.", coachGender);
         }
       },
       onError: error => {
@@ -506,6 +584,13 @@ export default function Workout() {
       [slug]: current[slug] > 0 ? current[slug] : seconds,
     }));
     setActiveExerciseTimer(slug);
+    if (audioCuesEnabled) {
+      const target = plan.exercises.find(item => item.slug === slug);
+      speakCoachLine(
+        `Starting ${target?.name ?? "interval"}, ${seconds} seconds. Hold steady.`,
+        coachGender
+      );
+    }
   };
 
   const resetExerciseTimer = (slug: string, seconds: number) => {
@@ -608,7 +693,13 @@ export default function Workout() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setAudioCuesEnabled(enabled => !enabled)}
+              onClick={() => {
+                setAudioCuesEnabled(enabled => {
+                  const next = !enabled;
+                  if (!next) stopCoachSpeech();
+                  return next;
+                });
+              }}
               className="h-9 gap-1.5 rounded-full text-xs"
               aria-pressed={audioCuesEnabled}
             >
@@ -617,8 +708,42 @@ export default function Workout() {
               ) : (
                 <VolumeX className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
               )}
-              <span>{audioCuesEnabled ? "Cues on" : "Cues muted"}</span>
+              <span>{audioCuesEnabled ? "Voice cues on" : "Voice muted"}</span>
             </Button>
+            <div
+              role="radiogroup"
+              aria-label="Voice assistant gender"
+              className="inline-flex h-9 items-center rounded-full border border-border bg-secondary p-0.5 text-xs"
+            >
+              {(["female", "male"] as const).map(gender => {
+                const active = coachGender === gender;
+                return (
+                  <button
+                    key={gender}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      setCoachGender(gender);
+                      setAudioCuesEnabled(true);
+                      speakCoachLine(
+                        gender === "female"
+                          ? "Female voice coach ready. Let's move with control."
+                          : "Male voice coach ready. Let's get to work.",
+                        gender
+                      );
+                    }}
+                    className={`h-8 rounded-full px-3 font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135] ${
+                      active
+                        ? "bg-[#b4f135] text-[#0b0c0e]"
+                        : "text-[#d4d4d8] hover:text-foreground"
+                    }`}
+                  >
+                    {gender}
+                  </button>
+                );
+              })}
+            </div>
             {!session && (
               <Button
                 onClick={startSession}
@@ -1156,7 +1281,7 @@ export default function Workout() {
                     : "border-border bg-background/60 hover:bg-secondary/60"
                 }`}
               >
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_390px]">
                   <div className="flex flex-col justify-between gap-3">
                     <div>
                       <div className="flex items-center justify-between gap-2">
