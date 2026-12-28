@@ -32,6 +32,10 @@ const trpcMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/components/TurnstileField", () => ({
+  TURNSTILE_ENABLED: false,
+  TurnstileField: () => null,
+}));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({

@@ -787,14 +787,14 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
     await flushUi();
 
     const routes: Array<[string, RegExp]> = [
-      ["/", /Workout plan/i],
-      ["/workout", /Upper Push \+ Core|Today’s session/i],
-      ["/recommendations", /Decision signals/i],
-      ["/assistant", /Session coach/i],
-      ["/progress", /Progress analytics/i],
-      ["/history", /Workout history/i],
+      ["/", /Build your adaptive baseline|Workout plan/i],
+      ["/workout", /Today’s session/i],
+      ["/recommendations", /Complete your profile to unlock recommendations/i],
+      ["/assistant", /Session Coach/i],
+      ["/progress", /Sign in to view your real workout progress/i],
+      ["/history", /Sign in to view your completed workouts/i],
       ["/exercises", /Movement catalog/i],
-      ["/consistency", /Seven-day attendance/i],
+      ["/consistency", /Complete onboarding and a workout/i],
       ["/notifications", /Workout reminders/i],
       ["/profile", /Athlete account/i],
       ["/settings", /Wearable & health readiness sync/i],
