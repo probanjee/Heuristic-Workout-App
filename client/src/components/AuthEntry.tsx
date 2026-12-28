@@ -174,11 +174,11 @@ export default function AuthEntry({
         if (payload.database) {
           if (!payload.database.configured) {
             setDbOfflineReason(
-              "PostgreSQL DATABASE_URL is not configured yet. Add a Neon Postgres URL in your environment to persist real accounts, or explore the interactive preview."
+              "DATABASE_URL is not configured. Paste your Neon postgresql:// pooled connection string (from Neon → Connect, not the Data API URL) into .env and Vercel."
             );
           } else if (payload.database.connected === false) {
             setDbOfflineReason(
-              "Database host is unreachable. Update DATABASE_URL to your Neon PostgreSQL connection string and run migrations, or test the interactive preview right now."
+              "Database host is unreachable. In .env and Vercel, replace DATABASE_URL with your Neon postgresql:// pooled connection string (not the https://.../rest/v1 Data API URL) and run migrations."
             );
           } else {
             setDbOfflineReason(null);
