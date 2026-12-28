@@ -339,7 +339,7 @@ export default function Home() {
   return (
     <div className="w-full overflow-x-clip bg-[#0b0c0e] text-[#f4f4f5]">
       {/* Section 1: Full-Bleed Cinematic Video Hero */}
-      <section className="relative flex min-h-[82vh] w-full flex-col items-center justify-center overflow-hidden bg-[#0b0c0e] px-5 pt-28 pb-20 text-center sm:min-h-[88vh] sm:px-8">
+      <section className="relative flex min-h-[calc(100svh-56px)] w-full flex-col items-center justify-center overflow-hidden bg-[#0b0c0e] px-5 pt-28 pb-16 text-center sm:px-8">
         <video
           src="/videos/kinetiq-showcase.mp4"
           poster="/images/showcase-poster.jpg"
@@ -366,7 +366,7 @@ export default function Home() {
             <br />
             <span className="text-[#c6ff38]">Adaptive Training</span>
           </h1>
-          <p className="max-w-xl text-sm leading-6 text-[#d4d4d8] sm:text-base">
+          <p className="max-w-xl text-balance text-sm leading-6 text-[#d4d4d8] sm:text-base">
             Structured strength and core workouts calibrated to your sleep,
             recovery score, and available gear—with interval timers, rapid set
             logging, and offline sync.
@@ -375,7 +375,7 @@ export default function Home() {
             <Button
               asChild
               size="lg"
-              className="h-12 gap-2 rounded-full bg-[#c6ff38] px-7 text-sm font-bold tracking-wide uppercase text-[#0b0c0e] shadow-[0_10px_28px_rgba(198,255,56,0.22)] hover:bg-[#d6ff66]"
+              className="h-12 gap-2 rounded-full bg-[#c6ff38] px-7 text-sm font-bold tracking-wide uppercase text-[#0b0c0e] shadow-none hover:bg-[#d6ff66]"
             >
               <Link href="/workout">
                 Start workout

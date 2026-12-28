@@ -393,17 +393,24 @@ function DashboardLayoutContent({
 
   return (
     <>
+      {!isCollapsed && !isMobile ? (
+        <div
+          aria-hidden="true"
+          onClick={toggleSidebar}
+          className="fixed inset-0 z-40 hidden bg-black/55 backdrop-blur-[2px] md:block"
+        />
+      ) : null}
       <div className="relative" ref={sidebarRef}>
         <Sidebar
           collapsible="offcanvas"
-          className="border-r border-border bg-sidebar"
+          className="z-50 border-r border-border bg-sidebar shadow-[12px_0_40px_rgba(0,0,0,0.6)]"
           disableTransition={isResizing}
         >
           <SidebarHeader className="h-14 justify-center border-b border-border px-3">
             <div className="flex w-full items-center gap-2.5">
               <button
                 onClick={toggleSidebar}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]/40"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]/40"
                 aria-label="Open Menu"
               >
                 <Menu className="h-4 w-4" strokeWidth={1.5} />
@@ -481,7 +488,7 @@ function DashboardLayoutContent({
               : "sticky bg-background/85 backdrop-blur-md"
           }`}
         >
-          <header className="pointer-events-auto mx-auto flex h-12 max-w-[1460px] items-center justify-between gap-2 rounded-full bg-[#c6ff38] px-3 text-[#0b0c0e] shadow-[0_12px_32px_rgba(0,0,0,0.48)] sm:h-[52px] sm:px-5">
+          <header className="pointer-events-auto mx-auto flex h-12 max-w-[1460px] items-center justify-between gap-2 rounded-full bg-[#c6ff38] px-3 text-[#0b0c0e] shadow-[0_12px_32px_rgba(0,0,0,0.48)] sm:h-[52px] sm:px-5 xl:grid xl:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 items-center gap-1 lg:gap-4">
               <SidebarTrigger
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
@@ -521,7 +528,7 @@ function DashboardLayoutContent({
 
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center gap-1.5 font-display text-lg font-bold tracking-[0.06em] uppercase text-[#0b0c0e] sm:text-xl"
+              className="inline-flex shrink-0 items-center justify-self-center gap-1.5 font-display text-lg font-bold tracking-[0.06em] uppercase text-[#0b0c0e] sm:text-xl"
               aria-label="KINETIQ home"
             >
               <Zap
