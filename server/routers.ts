@@ -154,7 +154,7 @@ export const appRouter = router({
     phone: authPhone(setSessionCookie),
   }),
   exercises: router({
-    catalog: protectedProcedure.query(() => getExerciseCatalog()),
+    catalog: publicProcedure.query(() => getExerciseCatalog()),
   }),
   profile: router({
     get: protectedProcedure.query(({ ctx }) => getUserProfile(ctx.user.id)),

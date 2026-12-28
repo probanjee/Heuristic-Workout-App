@@ -4,18 +4,17 @@ import { ArrowLeft, Flame, Gauge, Timer, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { usePreviewMode } from "@/contexts/PreviewContext";
-import { getDemoProgressSummary } from "@/lib/demoWorkspace";
 import { trpc } from "@/lib/trpc";
 import { useMemo, useState } from "react";
 
 export default function Progress() {
-  const { isPreviewMode } = usePreviewMode();
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
   const [range, setRange] = useState(30);
   const summaryInput = useMemo(() => ({ days: range }), [range]);
   const summary = trpc.progress.summary.useQuery(summaryInput, {
     enabled: !isPreviewMode,
   });
-  const data = isPreviewMode ? getDemoProgressSummary() : summary.data;
+  const data = isPreviewMode ? undefined : summary.data;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-8">
@@ -62,7 +61,24 @@ export default function Progress() {
           </div>
         </div>
       </header>
-      {summary.isLoading && (
+      {isPreviewMode && (
+        <Card className="rounded-2xl p-0">
+          <CardContent className="space-y-4 p-8 text-center">
+            <p className="text-sm text-secondary-foreground">
+              Sign in to view your real workout progress, streaks, and volume
+              analytics.
+            </p>
+            <Button
+              type="button"
+              onClick={openAuthModal}
+              className="rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] hover:bg-[#c6f754]"
+            >
+              Sign in
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {!isPreviewMode && summary.isLoading && (
         <p className="text-sm text-secondary-foreground">
           Calculating your baseline…
         </p>

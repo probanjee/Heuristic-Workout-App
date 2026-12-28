@@ -679,7 +679,7 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
       await flushUi();
 
       // Dashboard is visible right away (sign-in is NOT a blocking 1st page)
-      expect(container.textContent).toMatch(/Workout plan/i);
+      expect(container.textContent).toMatch(/Build your adaptive baseline|Workout plan/i);
 
       // Welcome sign-in popup stays compact without top video, Phone + OTP tab, or bottom browse pill
       const bodyView = within(document.body);
@@ -739,11 +739,11 @@ describe("Heuristic Workout App full-route integration suite (Desktop & Mobile)"
       })
     ).toBeNull();
 
-    // Header Sign in button (plus persistent Demo data banner) opens auth modal anytime over /exercises
-    expect(container.textContent).toMatch(/Demo data/i);
+    // Header Sign in button opens auth modal anytime over /exercises (no Demo data banner)
+    expect(container.textContent).not.toMatch(/Demo data/i);
     await act(async () => {
       fireEvent.click(
-        within(container).getAllByRole("button", { name: /Sign in/i })[0]
+        within(container).getByRole("button", { name: /Sign in/i })
       );
     });
     await flushUi();

@@ -14,7 +14,6 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { usePreviewMode } from "@/contexts/PreviewContext";
-import { DEMO_PROFILE } from "@/lib/demoWorkspace";
 import { trpc } from "@/lib/trpc";
 import { getOnboardingProfileState } from "@/lib/onboardingState";
 import { toast } from "sonner";
@@ -70,7 +69,7 @@ const initialForm: FormState = {
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
-  const { isPreviewMode } = usePreviewMode();
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
   const profile = trpc.profile.get.useQuery(undefined, {
     enabled: !isPreviewMode,
   });
@@ -79,7 +78,7 @@ export default function Onboarding() {
   const [form, setForm] = useState<FormState>(initialForm);
   const [validationError, setValidationError] = useState<string | null>(null);
   const percent = useMemo(() => ((step + 1) / steps.length) * 100, [step]);
-  const activeProfile = isPreviewMode ? DEMO_PROFILE : profile.data;
+  const activeProfile = isPreviewMode ? undefined : profile.data;
 
   useEffect(() => {
     if (!activeProfile) {
@@ -114,11 +113,7 @@ export default function Onboarding() {
   const numeric = (value: string) => (value ? Number(value) : null);
   const saveStep = async (nextStep: number, completed = false) => {
     if (isPreviewMode) {
-      if (completed) {
-        toast.info(
-          "Sandbox onboarding preview complete. Returning to dashboard."
-        );
-      }
+      openAuthModal();
       return;
     }
     await save.mutateAsync({

@@ -4,11 +4,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { MuscleAnatomyGlyph } from "@/components/MuscleAnatomyGlyph";
 import { usePreviewMode } from "@/contexts/PreviewContext";
 import {
-  buildDemoPlanForState,
-  DEMO_PROFILE,
-  getDemoProgressSummary,
-} from "@/lib/demoWorkspace";
-import {
   HOME_GEAR_OPTIONS,
   parseEquipmentList,
   serializeEquipmentList,
@@ -181,46 +176,18 @@ export default function Home() {
     },
   });
 
-  const [sandboxSleep, setSandboxSleep] = useState(4);
-  const [sandboxFatigue, setSandboxFatigue] = useState(2);
-  const [sandboxGear, setSandboxGear] = useState<string[]>([
-    "bodyweight",
-    "dumbbells",
-    "bench",
-    "pullup_bar",
-  ]);
-
-  const demoBundle = useMemo(
-    () =>
-      buildDemoPlanForState({
-        sleepQuality: sandboxSleep,
-        fatigueLevel: sandboxFatigue,
-        equipmentList: sandboxGear,
-      }),
-    [sandboxFatigue, sandboxGear, sandboxSleep]
-  );
-
-  const plan = isPreviewMode ? demoBundle.recommendation : recommendation.data;
-  const activeWorkoutPlan = isPreviewMode
-    ? demoBundle.workoutPlan
-    : workoutPlan.data;
-  const activeProfile = isPreviewMode ? DEMO_PROFILE : profile.data;
-  const stats = isPreviewMode ? getDemoProgressSummary() : progress.data;
+  const plan = isPreviewMode ? undefined : recommendation.data;
+  const activeWorkoutPlan = isPreviewMode ? undefined : workoutPlan.data;
+  const activeProfile = isPreviewMode ? undefined : profile.data;
+  const stats = isPreviewMode ? undefined : progress.data;
   const isReady = plan?.status === "ready";
   const targetDaysPerWeek = activeProfile?.workoutDaysPerWeek ?? 4;
 
-  const sleepRating = isPreviewMode
-    ? sandboxSleep
-    : (activeProfile?.sleepQuality ?? 3);
-  const fatigueRating = isPreviewMode
-    ? sandboxFatigue
-    : (activeProfile?.fatigueLevel ?? 2);
+  const sleepRating = activeProfile?.sleepQuality ?? 3;
+  const fatigueRating = activeProfile?.fatigueLevel ?? 2;
   const selectedGear = useMemo(
-    () =>
-      isPreviewMode
-        ? sandboxGear
-        : parseEquipmentList(activeProfile?.equipment),
-    [activeProfile?.equipment, isPreviewMode, sandboxGear]
+    () => parseEquipmentList(activeProfile?.equipment),
+    [activeProfile?.equipment]
   );
 
   const readinessDraftRef = useRef({
@@ -258,11 +225,7 @@ export default function Home() {
     };
 
     if (isPreviewMode) {
-      if (patch.sleepQuality !== undefined) setSandboxSleep(patch.sleepQuality);
-      if (patch.fatigueLevel !== undefined)
-        setSandboxFatigue(patch.fatigueLevel);
-      if (patch.equipmentList !== undefined)
-        setSandboxGear(patch.equipmentList);
+      openAuthModal();
       return;
     }
 

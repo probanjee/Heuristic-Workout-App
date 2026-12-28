@@ -5,18 +5,13 @@ import { AIChatBox, type Message } from "@/components/AIChatBox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { usePreviewMode } from "@/contexts/PreviewContext";
-import {
-  buildDemoCoachReply,
-  DEMO_PROFILE,
-  DEMO_WORKOUT_PLAN,
-} from "@/lib/demoWorkspace";
 import { trpc } from "@/lib/trpc";
 import { formatReasonLabel } from "@/lib/trainingCopy";
 
 const THREAD_STORAGE_KEY = "heuristic-coach-thread-v1";
 
 export default function Assistant() {
-  const { isPreviewMode } = usePreviewMode();
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
   const search = useSearch();
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const initialExercise = params.get("exercise") ?? undefined;
@@ -46,8 +41,8 @@ export default function Assistant() {
     enabled: !isPreviewMode,
   });
   const clearThread = trpc.assistant.clear.useMutation();
-  const plan = isPreviewMode ? DEMO_WORKOUT_PLAN : workout.data;
-  const activeProfile = isPreviewMode ? DEMO_PROFILE : profile.data;
+  const plan = isPreviewMode ? undefined : workout.data;
+  const activeProfile = isPreviewMode ? undefined : profile.data;
   const isReady = plan?.status === "ready";
   const seededPromptSentRef = useRef(false);
   const hydratedFromDbRef = useRef(false);
@@ -107,15 +102,11 @@ export default function Assistant() {
       )
       .slice(-10);
 
-    setMessages(current => [...current, { role: "user", content }]);
     if (isPreviewMode) {
-      const reply = buildDemoCoachReply(
-        content,
-        overrideExerciseSlug ?? focusExerciseSlug
-      );
-      setMessages(current => [...current, { role: "assistant", content: reply }]);
+      openAuthModal();
       return;
     }
+    setMessages(current => [...current, { role: "user", content }]);
 
     ask.mutate({
       question: content,

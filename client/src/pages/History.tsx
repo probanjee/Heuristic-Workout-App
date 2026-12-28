@@ -4,16 +4,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePreviewMode } from "@/contexts/PreviewContext";
-import { DEMO_HISTORY } from "@/lib/demoWorkspace";
 import { trpc } from "@/lib/trpc";
 import { formatGoalLabel } from "@/lib/trainingCopy";
 
 export default function History() {
-  const { isPreviewMode } = usePreviewMode();
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
   const history = trpc.history.list.useQuery(undefined, {
     enabled: !isPreviewMode,
   });
-  const rows = isPreviewMode ? DEMO_HISTORY : history.data;
+  const rows = isPreviewMode ? undefined : history.data;
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-8">
       <Button
@@ -47,7 +46,23 @@ export default function History() {
           </CardContent>
         </Card>
       )}
-      {(!isPreviewMode ? !history.isLoading && !history.isError : true) &&
+      {isPreviewMode && (
+        <Card className="rounded-[22px] p-0">
+          <CardContent className="space-y-4 p-8 text-center">
+            <p className="text-sm text-secondary-foreground">
+              Sign in to view your completed workouts and training feedback.
+            </p>
+            <Button
+              type="button"
+              onClick={openAuthModal}
+              className="rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] hover:bg-[#c6f754]"
+            >
+              Sign in
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {!isPreviewMode && !history.isLoading && !history.isError &&
         rows?.length === 0 && (
           <Card className="rounded-[22px] p-0">
             <CardContent className="p-8 text-center text-sm text-secondary-foreground">

@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { usePreviewMode } from "@/contexts/PreviewContext";
-import { DEMO_WORKOUT_PLAN } from "@/lib/demoWorkspace";
 import { enqueueOfflineSet } from "@/lib/offlineQueue";
 import { trpc } from "@/lib/trpc";
 import { formatReasonLabel } from "@/lib/trainingCopy";
@@ -168,13 +167,12 @@ function AnimatedExerciseGuide({
 }
 
 export default function Workout() {
-  const { isPreviewMode } = usePreviewMode();
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
   const workout = trpc.workout.today.useQuery(undefined, {
     enabled: !isPreviewMode,
   });
-  const plan = isPreviewMode ? DEMO_WORKOUT_PLAN : workout.data;
+  const plan = isPreviewMode ? undefined : workout.data;
   const [session, setSession] = useState<Session | null>(null);
-  const [sandboxCompleted, setSandboxCompleted] = useState(false);
   const [intervalAnnouncement, setIntervalAnnouncement] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [spotlightMediaFailed, setSpotlightMediaFailed] = useState(false);
@@ -212,7 +210,7 @@ export default function Workout() {
       ]);
     },
   });
-  const isSessionComplete = complete.isSuccess || sandboxCompleted;
+  const isSessionComplete = complete.isSuccess;
 
   const sessionWorkout = session?.workout;
   const completedExercises =
@@ -336,6 +334,47 @@ export default function Workout() {
     );
   }
 
+  if (isPreviewMode) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6 pb-8">
+        <Button
+          asChild
+          variant="ghost"
+          className="gap-2 px-0 text-secondary-foreground"
+        >
+          <Link href="/">
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} /> Back to
+            dashboard
+          </Link>
+        </Button>
+        <Card className="rounded-2xl p-0">
+          <CardContent className="space-y-4 p-8">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Today’s session
+            </h1>
+            <p className="max-w-xl text-sm leading-6 text-secondary-foreground">
+              Sign in to generate your personalized workout, run interval
+              timers, and save every set to your training log.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button
+                type="button"
+                size="lg"
+                onClick={openAuthModal}
+                className="rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] hover:bg-[#c6f754]"
+              >
+                Sign in
+              </Button>
+              <Button asChild size="lg" variant="outline" className="rounded-full">
+                <Link href="/exercises">Browse exercises</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (!plan || plan.status === "profile_needed") {
     return (
       <div className="mx-auto max-w-3xl space-y-6 pb-8">
@@ -373,25 +412,6 @@ export default function Workout() {
   const nextExercise = plan.exercises[activeIndex + 1] ?? null;
 
   const startSession = () => {
-    if (isPreviewMode) {
-      setSession({
-        status: "started",
-        workout: {
-          id: 999,
-          exercises: plan.exercises.map((item, idx) => ({
-            id: idx + 1,
-            slug: item.slug,
-            sets: item.sets,
-          })),
-        },
-      } as Session);
-      setSandboxCompleted(false);
-      setSessionStartedAt(Date.now());
-      setElapsedSeconds(0);
-      setTimerPaused(false);
-      return;
-    }
-
     start.mutate(undefined, {
       onSuccess: result => {
         if (result.status === "started") {
@@ -505,11 +525,6 @@ export default function Workout() {
   };
 
   const finishSession = () => {
-    if (isPreviewMode) {
-      setSandboxCompleted(true);
-      triggerHapticAndSound("complete", audioCuesEnabled);
-      return;
-    }
     if (!sessionWorkout) return;
     complete.mutate({
       workoutId: sessionWorkout.id,

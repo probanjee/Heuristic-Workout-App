@@ -249,10 +249,10 @@ function DashboardLayoutContent({
     { enabled: !isSandboxBanner, retry: false }
   );
   const streakDays = isSandboxBanner
-    ? 3
+    ? 0
     : (progressSummary.data?.currentStreak ?? 0);
   const completedTotal = isSandboxBanner
-    ? 14
+    ? 0
     : (progressSummary.data?.completedSessions ?? 0);
   const mainRef = useRef<HTMLElement>(null);
   const initialMountRef = useRef(true);
@@ -549,16 +549,13 @@ function DashboardLayoutContent({
               <Link
                 href="/consistency"
                 className="inline-flex h-11 items-center gap-1 rounded-full bg-[#0b0c0e]/10 px-3 font-mono text-xs font-semibold text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
-                aria-label={
-                  isSandboxBanner ? "Demo streak" : "Consistency streak"
-                }
+                aria-label="Consistency streak"
               >
                 <Zap
                   className="h-3.5 w-3.5 fill-[#0b0c0e] text-[#0b0c0e]"
                   strokeWidth={1.75}
                 />
                 <span className="tabular-nums">
-                  {isSandboxBanner ? "Demo " : ""}
                   {streakDays > 0 ? streakDays : completedTotal}
                 </span>
               </Link>
@@ -582,25 +579,6 @@ function DashboardLayoutContent({
               )}
             </div>
           </header>
-          {isSandboxBanner ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="pointer-events-auto mx-auto mt-1.5 flex max-w-[1460px] flex-wrap items-center justify-center gap-2 rounded-full border border-white/12 bg-[#17191e]/92 px-3.5 py-1.5 text-center text-xs text-[#d4d4d8] backdrop-blur-md"
-            >
-              <span>
-                Demo data — sign in to save your real workouts, history, and
-                streak
-              </span>
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="font-semibold text-[#c6ff38] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c6ff38]"
-              >
-                Sign in
-              </button>
-            </div>
-          ) : null}
         </div>
 
         <main
