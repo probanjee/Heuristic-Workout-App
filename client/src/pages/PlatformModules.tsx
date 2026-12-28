@@ -7,15 +7,6 @@ import { Progress as ProgressBar } from "@/components/ui/progress";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { usePreviewMode } from "@/contexts/PreviewContext";
 import { isValidPassword, PASSWORD_POLICY_MESSAGE } from "@/lib/authValidation";
-import {
-  DEMO_ACTIVITY,
-  DEMO_CATALOG,
-  DEMO_EXERCISE_MIX,
-  DEMO_HISTORY,
-  DEMO_PROFILE,
-  DEMO_RECOMMENDATION,
-  getDemoProgressSummary,
-} from "@/lib/demoWorkspace";
 import { trpc } from "@/lib/trpc";
 import { formatReasonDescription, formatReasonLabel } from "@/lib/trainingCopy";
 import {
@@ -95,13 +86,10 @@ function Surface({
 }
 
 export function Exercises() {
-  const { isPreviewMode } = usePreviewMode();
-  const query = trpc.exercises.catalog.useQuery(undefined, {
-    enabled: !isPreviewMode,
-  });
+  const query = trpc.exercises.catalog.useQuery();
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const rawCatalog = isPreviewMode ? DEMO_CATALOG : (query.data ?? []);
+  const rawCatalog = query.data ?? [];
   const exercises = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rawCatalog.filter(exercise => {
@@ -150,12 +138,12 @@ export function Exercises() {
           ))}
         </div>
       </div>
-      {!isPreviewMode && query.isLoading && (
+      {query.isLoading && (
         <p className="text-sm text-secondary-foreground">
           Loading verified movements…
         </p>
       )}
-      {!isPreviewMode && query.isError && (
+      {query.isError && (
         <Surface className="border-destructive/30">
           <CardContent className="p-6 text-sm text-destructive">
             Could not load the exercise catalog right now.
@@ -207,8 +195,7 @@ export function Exercises() {
           </Surface>
         ))}
       </div>
-      {(!isPreviewMode ? !query.isLoading && !query.isError : true) &&
-        exercises.length === 0 && (
+      {!query.isLoading && !query.isError && exercises.length === 0 && (
           <Surface>
             <CardContent className="p-8 text-center text-sm text-secondary-foreground">
               No verified movements match this filter.
@@ -224,7 +211,7 @@ export function Recommendations() {
   const query = trpc.recommendation.today.useQuery(undefined, {
     enabled: !isPreviewMode,
   });
-  const recommendation = isPreviewMode ? DEMO_RECOMMENDATION : query.data;
+  const recommendation = isPreviewMode ? undefined : query.data;
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-8">
       <ModuleHeader
@@ -349,7 +336,7 @@ export function Consistency() {
   const query = trpc.progress.summary.useQuery(undefined, {
     enabled: !isPreviewMode,
   });
-  const data = isPreviewMode ? getDemoProgressSummary() : query.data;
+  const data = isPreviewMode ? undefined : query.data;
   const showLoading = !isPreviewMode && query.isLoading;
   const showError = !isPreviewMode && query.error;
   return (
@@ -454,10 +441,7 @@ export function Consistency() {
 }
 
 export function Notifications() {
-  const { isPreviewMode } = usePreviewMode();
-  const [sandboxReminderEnabled, setSandboxReminderEnabled] = useState(
-    Boolean(DEMO_PROFILE.reminderEnabled)
-  );
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
   const profile = trpc.profile.get.useQuery(undefined, {
     enabled: !isPreviewMode,
   });
@@ -475,11 +459,9 @@ export function Notifications() {
       );
     },
   });
-  const activeProfile = isPreviewMode ? DEMO_PROFILE : profile.data;
-  const activeActivity = isPreviewMode ? DEMO_ACTIVITY : activity.data;
-  const enabled = isPreviewMode
-    ? sandboxReminderEnabled
-    : Boolean(activeProfile?.reminderEnabled);
+  const activeProfile = isPreviewMode ? undefined : profile.data;
+  const activeActivity = isPreviewMode ? undefined : activity.data;
+  const enabled = Boolean(activeProfile?.reminderEnabled);
   const preferred = activeProfile?.preferredWorkoutTime ?? "07:00";
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-8">
@@ -526,13 +508,7 @@ export function Notifications() {
             className="rounded-full"
             onClick={() => {
               if (isPreviewMode) {
-                setSandboxReminderEnabled(current => {
-                  const next = !current;
-                  toast.info(
-                    `Sandbox reminder preference set to ${next ? "on" : "off"}.`
-                  );
-                  return next;
-                });
+                openAuthModal();
                 return;
               }
               save.mutate({
@@ -604,7 +580,7 @@ export function Profile() {
     isPending: false,
   };
   const data = profile.data;
-  const displayData = isPreviewMode ? DEMO_PROFILE : profile.data;
+  const displayData = isPreviewMode ? undefined : profile.data;
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [heightCm, setHeightCm] = useState("");
@@ -616,7 +592,7 @@ export function Profile() {
   const isUpdatingPassword = changePassword.isPending;
 
   useEffect(() => {
-    setName(isPreviewMode ? "Sandbox Athlete" : (user.data?.name ?? ""));
+    setName(isPreviewMode ? "" : (user.data?.name ?? ""));
     setAge(displayData?.age?.toString() ?? "");
     setHeightCm(displayData?.heightCm?.toString() ?? "");
     setWeightKg(displayData?.weightKg?.toString() ?? "");
@@ -632,9 +608,7 @@ export function Profile() {
 
   const save = async () => {
     if (isPreviewMode) {
-      toast.info(
-        "Interactive UI preview mode active. Sign in to save profile changes to PostgreSQL."
-      );
+      openAuthModal();
       return;
     }
     await identity.mutateAsync({ name });
@@ -1013,7 +987,7 @@ export function Profile() {
 type WearableProviderId = "apple_health" | "google_health_connect" | "garmin";
 
 export function Settings() {
-  const { isPreviewMode } = usePreviewMode();
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
   const utils = trpc.useUtils();
   const user = trpc.auth.me.useQuery(undefined, {
     enabled: !isPreviewMode,
@@ -1055,9 +1029,7 @@ export function Settings() {
 
   const syncWearableSnapshot = () => {
     if (isPreviewMode) {
-      toast.info(
-        "Sandbox preview: Sign in to save Apple Health / Health Connect / Garmin recovery to Postgres."
-      );
+      openAuthModal();
       return;
     }
     importRecovery.mutate({
@@ -1115,7 +1087,7 @@ export function Settings() {
         readinessScore: nextReadiness,
       });
     } else {
-      toast.info(`Parsed ${file.name} in sandbox mode.`);
+      openAuthModal();
     }
   };
 
@@ -1130,12 +1102,12 @@ export function Settings() {
         <SettingCard
           icon={LockKeyhole}
           title="Authentication"
-          detail={`Signed in with ${user.data?.loginMethod ?? (isPreviewMode ? "sandbox preview" : "managed session")}`}
+          detail={`Signed in with ${user.data?.loginMethod ?? (isPreviewMode ? "not signed in" : "managed session")}`}
         />
         <SettingCard
           icon={Settings2}
           title="Adaptive behavior"
-          detail={`Recovery signal: ${profile.data?.recoveryFeeling ?? (isPreviewMode ? "steady" : "not configured")}`}
+          detail={`Recovery signal: ${profile.data?.recoveryFeeling ?? "not configured"}`}
         />
         <SettingCard
           icon={Bell}
@@ -1299,11 +1271,9 @@ export function WorkoutVisuals({ days = 30 }: { days?: number }) {
   const mix = trpc.analytics.exerciseMix.useQuery(rangeInput, {
     enabled: !isPreviewMode,
   });
-  const activeProgress = isPreviewMode
-    ? getDemoProgressSummary()
-    : progress.data;
-  const rows = isPreviewMode ? DEMO_HISTORY : (history.data ?? []);
-  const mixRows = isPreviewMode ? DEMO_EXERCISE_MIX : (mix.data ?? []);
+  const activeProgress = isPreviewMode ? undefined : progress.data;
+  const rows = isPreviewMode ? [] : (history.data ?? []);
+  const mixRows = isPreviewMode ? [] : (mix.data ?? []);
   const volume = rows.reduce((sum, row) => sum + (row.setCount ?? 0), 0);
   const maxSets = Math.max(1, ...mixRows.slice(0, 5).map(item => item.sets));
   const chartData = rows
