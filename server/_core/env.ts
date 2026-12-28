@@ -44,6 +44,8 @@ export const ENV = {
   twilioPhoneNumber: process.env.TWILIO_PHONE_NUMBER ?? "",
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   resendFromEmail: process.env.RESEND_FROM_EMAIL ?? "",
+  turnstileSecret: process.env.TURNSTILE_SECRET ?? "",
+  turnstileHostnames: process.env.TURNSTILE_HOSTNAMES ?? "",
 };
 
 const prodEnvSchema = z.object({

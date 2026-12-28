@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { TURNSTILE_ENABLED, TurnstileField } from "@/components/TurnstileField";
 import { Input } from "@/components/ui/input";
 import {
   InputOTP,
@@ -98,6 +99,16 @@ export default function AuthEntry({
   const [phoneRetryReady, setPhoneRetryReady] = useState(false);
   const [dbOfflineReason, setDbOfflineReason] = useState<string | null>(null);
   const [googleReady, setGoogleReady] = useState(false);
+  const [signupToken, setSignupToken] = useState("");
+  const [signupResetKey, setSignupResetKey] = useState(0);
+  const [resetReqToken, setResetReqToken] = useState("");
+  const [resetReqResetKey, setResetReqResetKey] = useState(0);
+  const [resetConfirmToken, setResetConfirmToken] = useState("");
+  const [resetConfirmResetKey, setResetConfirmResetKey] = useState(0);
+  const [resendToken, setResendToken] = useState("");
+  const [resendResetKey, setResendResetKey] = useState(0);
+  const [phoneOtpToken, setPhoneOtpToken] = useState("");
+  const [phoneOtpResetKey, setPhoneOtpResetKey] = useState(0);
 
   const emailSignUp = trpc.auth.email.signUp.useMutation();
   const emailSignIn = trpc.auth.email.signIn.useMutation();
@@ -223,10 +234,15 @@ export default function AuthEntry({
 
     try {
       if (isSignup) {
+        if (TURNSTILE_ENABLED && !signupToken) {
+          toast.error("Complete the verification check before creating your account.");
+          return;
+        }
         const result = await emailSignUp.mutateAsync({
           fullName: fullName.trim(),
           email: email.trim().toLowerCase(),
           password,
+          ...(signupToken ? { turnstileToken: signupToken } : {}),
         });
         if (result.signedIn) {
           await utils.auth.me.invalidate();
@@ -250,6 +266,8 @@ export default function AuthEntry({
       }
     } catch (error: any) {
       toast.error(error?.message ?? "Authentication failed. Try again.");
+    } finally {
+      if (isSignup) setSignupResetKey(k => k + 1);
     }
   };
 
@@ -258,14 +276,21 @@ export default function AuthEntry({
       toast.error("Enter a valid email address.");
       return;
     }
+    if (TURNSTILE_ENABLED && !resendToken) {
+      toast.error("Complete the verification check before resending the OTP.");
+      return;
+    }
     try {
       await emailResendVerification.mutateAsync({
         email: email.trim().toLowerCase(),
+        ...(resendToken ? { turnstileToken: resendToken } : {}),
       });
       setEmailResendSeconds(60);
       toast.success("A new 6-digit verification code was sent to your email.");
     } catch (error: any) {
       toast.error(error?.message ?? "Could not resend verification code.");
+    } finally {
+      setResendResetKey(k => k + 1);
     }
   };
 
@@ -294,14 +319,21 @@ export default function AuthEntry({
       toast.error("Enter a valid email address.");
       return;
     }
+    if (TURNSTILE_ENABLED && !resetReqToken) {
+      toast.error("Complete the verification check before requesting a reset code.");
+      return;
+    }
     try {
       await passwordResetRequest.mutateAsync({
         email: email.trim().toLowerCase(),
+        ...(resetReqToken ? { turnstileToken: resetReqToken } : {}),
       });
       setResetRequested(true);
       toast.success("If the email exists, a 6-digit reset code was sent.");
     } catch (error: any) {
       toast.error(error?.message ?? "Could not send reset code.");
+    } finally {
+      setResetReqResetKey(k => k + 1);
     }
   };
 
@@ -315,11 +347,16 @@ export default function AuthEntry({
       toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
+    if (TURNSTILE_ENABLED && !resetConfirmToken) {
+      toast.error("Complete the verification check before updating your password.");
+      return;
+    }
     try {
       await passwordResetConfirm.mutateAsync({
         email: email.trim().toLowerCase(),
         code: resetCode,
         password: resetNewPassword,
+        ...(resetConfirmToken ? { turnstileToken: resetConfirmToken } : {}),
       });
       setIsForgotPassword(false);
       setResetRequested(false);
@@ -328,6 +365,8 @@ export default function AuthEntry({
       toast.success("Password updated. Sign in with your new password.");
     } catch (error: any) {
       toast.error(error?.message ?? "Password reset failed. Try again.");
+    } finally {
+      setResetConfirmResetKey(k => k + 1);
     }
   };
 
@@ -339,8 +378,15 @@ export default function AuthEntry({
       );
       return;
     }
+    if (TURNSTILE_ENABLED && !phoneOtpToken) {
+      toast.error("Complete the verification check before sending an SMS code.");
+      return;
+    }
     try {
-      await phoneRequestOtp.mutateAsync({ phone: phone.trim() });
+      await phoneRequestOtp.mutateAsync({
+        phone: phone.trim(),
+        ...(phoneOtpToken ? { turnstileToken: phoneOtpToken } : {}),
+      });
       setOtpRequested(true);
       setPhoneResendSeconds(60);
       setPhoneRetryReady(false);
@@ -348,6 +394,8 @@ export default function AuthEntry({
     } catch (error: any) {
       setPhoneRetryReady(true);
       toast.error(error?.message ?? "We could not send the code. Try again.");
+    } finally {
+      setPhoneOtpResetKey(k => k + 1);
     }
   };
 
@@ -603,6 +651,11 @@ export default function AuthEntry({
                       className="auth-input h-10 rounded-xl"
                     />
                   </Field>
+                  <TurnstileField
+                    action="reset_request"
+                    resetKey={resetReqResetKey}
+                    onToken={setResetReqToken}
+                  />
                   <Button
                     type="submit"
                     disabled={isSubmitting}
@@ -651,6 +704,11 @@ export default function AuthEntry({
                       />
                       <PasswordChecklist password={resetNewPassword} />
                     </Field>
+                    <TurnstileField
+                      action="reset_confirm"
+                      resetKey={resetConfirmResetKey}
+                      onToken={setResetConfirmToken}
+                    />
                     <Button
                       type="submit"
                       disabled={isSubmitting}
@@ -751,6 +809,13 @@ export default function AuthEntry({
                       <PasswordChecklist password={password} />
                     ) : null}
                   </Field>
+                  {isSignup ? (
+                    <TurnstileField
+                      action="signup"
+                      resetKey={signupResetKey}
+                      onToken={setSignupToken}
+                    />
+                  ) : null}
 
                   <Button
                     type="submit"
@@ -820,6 +885,11 @@ export default function AuthEntry({
                     >
                       Verify email
                     </Button>
+                    <TurnstileField
+                      action="email_resend"
+                      resetKey={resendResetKey}
+                      onToken={setResendToken}
+                    />
                     <button
                       type="button"
                       disabled={isSubmitting || emailResendSeconds > 0}
@@ -866,6 +936,11 @@ export default function AuthEntry({
                       className="auth-input h-10 rounded-xl"
                     />
                   </Field>
+                  <TurnstileField
+                    action="phone_otp"
+                    resetKey={phoneOtpResetKey}
+                    onToken={setPhoneOtpToken}
+                  />
                   <Button
                     type="submit"
                     disabled={isSubmitting || phoneResendSeconds > 0}

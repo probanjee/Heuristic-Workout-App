@@ -13,6 +13,7 @@ import {
   verifyEmailCode,
   verifyPhoneOtp,
 } from "./service";
+import { verifyTurnstileToken } from "./turnstile";
 
 type SessionSetter = (
   ctx: { req: any; res: any },
@@ -47,9 +48,15 @@ export function authEmail(setSessionCookie: SessionSetter) {
             .optional(),
           birthDate: z.string().date().optional(),
           deliveryMethod: z.enum(["email", "phone"]).default("email"),
+          turnstileToken: z.string().max(2048).optional(),
         })
       )
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        await verifyTurnstileToken({
+          token: input.turnstileToken,
+          expectedAction: "signup",
+          req: ctx.req,
+        });
         try {
           await signUpWithEmail(input);
           return {
@@ -95,8 +102,18 @@ export function authEmail(setSessionCookie: SessionSetter) {
         }
       }),
     resendVerification: publicProcedure
-      .input(z.object({ email: z.string().email() }))
-      .mutation(async ({ input }) => {
+      .input(
+        z.object({
+          email: z.string().email(),
+          turnstileToken: z.string().max(2048).optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        await verifyTurnstileToken({
+          token: input.turnstileToken,
+          expectedAction: "email_resend",
+          req: ctx.req,
+        });
         try {
           await requestEmailVerification(input.email);
           return { success: true } as const;
@@ -105,8 +122,18 @@ export function authEmail(setSessionCookie: SessionSetter) {
         }
       }),
     requestPasswordReset: publicProcedure
-      .input(z.object({ email: z.string().email() }))
-      .mutation(async ({ input }) => {
+      .input(
+        z.object({
+          email: z.string().email(),
+          turnstileToken: z.string().max(2048).optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        await verifyTurnstileToken({
+          token: input.turnstileToken,
+          expectedAction: "reset_request",
+          req: ctx.req,
+        });
         try {
           await requestPasswordReset(input.email);
           return { success: true } as const;
@@ -120,9 +147,15 @@ export function authEmail(setSessionCookie: SessionSetter) {
           email: z.string().email(),
           code: z.string().regex(/^\d{6}$/),
           password: strongPasswordSchema,
+          turnstileToken: z.string().max(2048).optional(),
         })
       )
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        await verifyTurnstileToken({
+          token: input.turnstileToken,
+          expectedAction: "reset_confirm",
+          req: ctx.req,
+        });
         try {
           await resetPassword(input.email, input.code, input.password);
           return { success: true } as const;
@@ -136,8 +169,18 @@ export function authEmail(setSessionCookie: SessionSetter) {
 export function authPhone(setSessionCookie: SessionSetter) {
   return router({
     requestOtp: publicProcedure
-      .input(z.object({ phone: z.string().regex(/^\+[1-9]\d{7,14}$/) }))
-      .mutation(async ({ input }) => {
+      .input(
+        z.object({
+          phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
+          turnstileToken: z.string().max(2048).optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        await verifyTurnstileToken({
+          token: input.turnstileToken,
+          expectedAction: "phone_otp",
+          req: ctx.req,
+        });
         try {
           await requestPhoneOtp(input.phone);
           return { success: true } as const;
