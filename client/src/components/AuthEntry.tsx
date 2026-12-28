@@ -165,7 +165,7 @@ export default function AuthEntry({
     let active = true;
     window
       .fetch("/api/health", { credentials: "same-origin" })
-      .then(res => (res.ok ? res.json() : null))
+      .then(res => (res.ok || res.status === 503 ? res.json() : null))
       .then(payload => {
         if (!active || !payload) return;
         if (payload.auth) {
