@@ -3,6 +3,14 @@ import { authEmail, authPhone } from "./auth/router";
 import type { TrpcContext } from "./_core/context";
 
 const service = vi.hoisted(() => ({
+  isStrongPassword: (password: string) =>
+    password.length >= 8 &&
+    /[A-Z]/.test(password) &&
+    /[a-z]/.test(password) &&
+    /\d/.test(password) &&
+    /[^A-Za-z0-9]/.test(password),
+  PASSWORD_POLICY_MESSAGE:
+    "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.",
   requestEmailVerification: vi.fn().mockResolvedValue(undefined),
   requestPasswordReset: vi.fn().mockResolvedValue(undefined),
   requestPhoneOtp: vi.fn().mockResolvedValue({ userId: 7 }),
@@ -10,7 +18,9 @@ const service = vi.hoisted(() => ({
   signInWithEmail: vi
     .fn()
     .mockResolvedValue({ openId: "local_1", name: "Athlete" }),
-  signUpWithEmail: vi.fn().mockResolvedValue(undefined),
+  signUpWithEmail: vi
+    .fn()
+    .mockResolvedValue({ openId: "local_3", name: "Athlete" }),
   verifyEmailCode: vi
     .fn()
     .mockResolvedValue({ openId: "local_1", name: "Athlete" }),
@@ -30,6 +40,32 @@ function createContext(): TrpcContext {
 }
 
 describe("authentication router contracts", () => {
+  it("requires OTP verification (signedIn: false) and strong password on email signup", async () => {
+    const setSessionCookie = vi.fn().mockResolvedValue({ success: true });
+    const caller = authEmail(setSessionCookie).createCaller(createContext());
+
+    await expect(
+      caller.signUp({
+        fullName: "Test Athlete",
+        email: "athlete@example.com",
+        password: "password123",
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await expect(
+      caller.signUp({
+        fullName: "Test Athlete",
+        email: "athlete@example.com",
+        password: "StrongPass1!",
+      })
+    ).resolves.toEqual({
+      success: true,
+      signedIn: false,
+      verificationChannel: "email",
+    });
+    expect(setSessionCookie).not.toHaveBeenCalled();
+  });
+
   it("signs in with email and invokes compatible session issuance", async () => {
     const setSessionCookie = vi.fn().mockResolvedValue({ success: true });
     const caller = authEmail(setSessionCookie).createCaller(createContext());

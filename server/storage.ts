@@ -1,21 +1,6 @@
-// Preconfigured storage helpers for the fitness app.
-// Uploads via Forge Server presigned URL to S3 (PUT direct).
-// Downloads return /fitness-storage/{key} paths served via 307 redirect.
-
+import crypto from "node:crypto";
+import { put } from "@vercel/blob";
 import { ENV } from "./_core/env";
-
-function getForgeConfig() {
-  const forgeUrl = ENV.forgeApiUrl;
-  const forgeKey = ENV.forgeApiKey;
-
-  if (!forgeUrl || !forgeKey) {
-    throw new Error(
-      "Storage config missing: set BUILT_IN_FORGE_API_URL and BUILT_IN_FORGE_API_KEY"
-    );
-  }
-
-  return { forgeUrl: forgeUrl.replace(/\/+$/, ""), forgeKey };
-}
 
 function normalizeKey(relKey: string): string {
   return relKey.replace(/^\/+/, "");
@@ -33,42 +18,71 @@ export async function storagePut(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream"
 ): Promise<{ key: string; url: string }> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
   const key = appendHashSuffix(normalizeKey(relKey));
 
-  // 1. Get presigned PUT URL from Forge
-  const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");
-  presignUrl.searchParams.set("path", key);
+  // Primary: Vercel Blob storage when BLOB_READ_WRITE_TOKEN is configured.
+  if (ENV.blobReadWriteToken) {
+    const body =
+      typeof data === "string"
+        ? data
+        : Buffer.isBuffer(data)
+          ? data
+          : Buffer.from(data);
 
-  const presignResp = await fetch(presignUrl, {
-    headers: { Authorization: `Bearer ${forgeKey}` },
-  });
+    const blob = await put(key, body, {
+      access: "public",
+      contentType,
+      token: ENV.blobReadWriteToken,
+    });
 
-  if (!presignResp.ok) {
-    const msg = await presignResp.text().catch(() => presignResp.statusText);
-    throw new Error(`Storage presign failed (${presignResp.status}): ${msg}`);
+    return { key: blob.pathname, url: blob.url };
   }
 
-  const { url: s3Url } = (await presignResp.json()) as { url: string };
-  if (!s3Url) throw new Error("Forge returned empty presign URL");
+  // Secondary legacy path if Forge storage keys are explicitly present.
+  if (ENV.forgeApiUrl && ENV.forgeApiKey) {
+    const forgeUrl = ENV.forgeApiUrl.replace(/\/+$/, "");
+    const presignUrl = new URL("v1/storage/presign/put", `${forgeUrl}/`);
+    presignUrl.searchParams.set("path", key);
 
-  // 2. PUT file directly to S3
-  const blob =
-    typeof data === "string"
-      ? new Blob([data], { type: contentType })
-      : new Blob([data as any], { type: contentType });
+    const presignResp = await fetch(presignUrl, {
+      headers: { Authorization: `Bearer ${ENV.forgeApiKey}` },
+    });
 
-  const uploadResp = await fetch(s3Url, {
-    method: "PUT",
-    headers: { "Content-Type": contentType },
-    body: blob,
-  });
+    if (!presignResp.ok) {
+      const msg = await presignResp.text().catch(() => presignResp.statusText);
+      throw new Error(`Storage presign failed (${presignResp.status}): ${msg}`);
+    }
 
-  if (!uploadResp.ok) {
-    throw new Error(`Storage upload to S3 failed (${uploadResp.status})`);
+    const { url: s3Url } = (await presignResp.json()) as { url: string };
+    if (!s3Url) throw new Error("Storage backend returned empty presign URL");
+
+    const blob =
+      typeof data === "string"
+        ? new Blob([data], { type: contentType })
+        : new Blob([data as BlobPart], { type: contentType });
+
+    const uploadResp = await fetch(s3Url, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: blob,
+    });
+
+    if (!uploadResp.ok) {
+      throw new Error(`Storage upload failed (${uploadResp.status})`);
+    }
+
+    return { key, url: `/fitness-storage/${key}` };
   }
 
-  return { key, url: `/fitness-storage/${key}` };
+  // Local / unprovisioned fallback: return an inline data URL for small WebP/PNG/JPEG assets.
+  if (typeof data !== "string" && contentType.startsWith("image/")) {
+    const base64 = Buffer.from(data).toString("base64");
+    return { key, url: `data:${contentType};base64,${base64}` };
+  }
+
+  throw new Error(
+    "Storage is not configured. Provision a Vercel Blob store (BLOB_READ_WRITE_TOKEN)."
+  );
 }
 
 export async function storageGet(
@@ -76,24 +90,4 @@ export async function storageGet(
 ): Promise<{ key: string; url: string }> {
   const key = normalizeKey(relKey);
   return { key, url: `/fitness-storage/${key}` };
-}
-
-export async function storageGetSignedUrl(relKey: string): Promise<string> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
-  const key = normalizeKey(relKey);
-
-  const getUrl = new URL("v1/storage/presign/get", forgeUrl + "/");
-  getUrl.searchParams.set("path", key);
-
-  const resp = await fetch(getUrl, {
-    headers: { Authorization: `Bearer ${forgeKey}` },
-  });
-
-  if (!resp.ok) {
-    const msg = await resp.text().catch(() => resp.statusText);
-    throw new Error(`Storage signed URL failed (${resp.status}): ${msg}`);
-  }
-
-  const { url } = (await resp.json()) as { url: string };
-  return url;
 }

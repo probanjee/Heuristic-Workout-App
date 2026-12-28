@@ -2,11 +2,13 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { publicProcedure, router } from "../_core/trpc";
 import {
+  isStrongPassword,
+  PASSWORD_POLICY_MESSAGE,
   requestEmailVerification,
   requestPasswordReset,
   requestPhoneOtp,
-  signInWithEmail,
   resetPassword,
+  signInWithEmail,
   signUpWithEmail,
   verifyEmailCode,
   verifyPhoneOtp,
@@ -16,6 +18,12 @@ type SessionSetter = (
   ctx: { req: any; res: any },
   user: { openId: string; name: string | null }
 ) => Promise<{ success: true }>;
+
+const strongPasswordSchema = z
+  .string()
+  .min(8, PASSWORD_POLICY_MESSAGE)
+  .max(128)
+  .refine(isStrongPassword, PASSWORD_POLICY_MESSAGE);
 
 function authFailure(error: unknown): never {
   throw new TRPCError({
@@ -31,11 +39,14 @@ export function authEmail(setSessionCookie: SessionSetter) {
       .input(
         z.object({
           email: z.string().email(),
-          password: z.string().min(8).max(128),
+          password: strongPasswordSchema,
           fullName: z.string().trim().min(2).max(120),
-          phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
-          birthDate: z.string().date(),
-          deliveryMethod: z.enum(["email", "phone"]),
+          phone: z
+            .string()
+            .regex(/^\+[1-9]\d{7,14}$/)
+            .optional(),
+          birthDate: z.string().date().optional(),
+          deliveryMethod: z.enum(["email", "phone"]).default("email"),
         })
       )
       .mutation(async ({ input }) => {
@@ -43,6 +54,7 @@ export function authEmail(setSessionCookie: SessionSetter) {
           await signUpWithEmail(input);
           return {
             success: true,
+            signedIn: false,
             verificationChannel: input.deliveryMethod,
           } as const;
         } catch (error) {
@@ -53,7 +65,7 @@ export function authEmail(setSessionCookie: SessionSetter) {
       .input(
         z.object({
           email: z.string().email(),
-          password: z.string().min(8).max(128),
+          password: z.string().min(1).max(128),
         })
       )
       .mutation(async ({ ctx, input }) => {
@@ -107,7 +119,7 @@ export function authEmail(setSessionCookie: SessionSetter) {
         z.object({
           email: z.string().email(),
           code: z.string().regex(/^\d{6}$/),
-          password: z.string().min(8).max(128),
+          password: strongPasswordSchema,
         })
       )
       .mutation(async ({ input }) => {

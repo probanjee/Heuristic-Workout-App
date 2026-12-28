@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getPasswordCriteria,
   isValidEmail,
   isValidInternationalPhone,
   isValidOtp,
@@ -7,14 +8,25 @@ import {
 } from "./authValidation";
 
 describe("authentication validation", () => {
-  it("accepts valid email and password input", () => {
+  it("accepts valid email and strong password input", () => {
     expect(isValidEmail("athlete@example.com")).toBe(true);
-    expect(isValidPassword("strongpass")).toBe(true);
+    expect(isValidPassword("StrongPass1!")).toBe(true);
+    expect(getPasswordCriteria("StrongPass1!")).toEqual({
+      minLength: true,
+      uppercase: true,
+      lowercase: true,
+      number: true,
+      special: true,
+    });
   });
 
-  it("rejects malformed email and short passwords", () => {
+  it("rejects malformed email and passwords missing any required class", () => {
     expect(isValidEmail("not-an-email")).toBe(false);
-    expect(isValidPassword("short")).toBe(false);
+    expect(isValidPassword("Sh1!")).toBe(false);
+    expect(isValidPassword("strongpass1!")).toBe(false);
+    expect(isValidPassword("STRONGPASS1!")).toBe(false);
+    expect(isValidPassword("StrongPass!!")).toBe(false);
+    expect(isValidPassword("StrongPass12")).toBe(false);
   });
 
   it("requires international phone format and exactly six OTP digits", () => {

@@ -1,115 +1,131 @@
-import "dotenv/config";
-import { describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
-import { ENV } from "./_core/env";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const dbMocks = vi.hoisted(() => {
+  const usersByOpenId = new Map<string, any>();
+  const profilesByUserId = new Map<number, any>();
+
+  return {
+    usersByOpenId,
+    profilesByUserId,
+    getUserByOpenId: vi.fn(async (openId: string) => usersByOpenId.get(openId)),
+    getExerciseCatalog: vi.fn(async () => [
+      { id: 1, slug: "bodyweight-squat", name: "Bodyweight Squat" },
+    ]),
+    getUserProfile: vi.fn(async (userId: number) => profilesByUserId.get(userId) ?? null),
+    upsertUserProfile: vi.fn(async (userId: number, input: Record<string, unknown>) => {
+      const profile = {
+        id: userId,
+        userId,
+        onboardingStep: 8,
+        onboardingCompleted: 1,
+        ...input,
+      };
+      profilesByUserId.set(userId, profile);
+      return profile;
+    }),
+    startDailyWorkout: vi.fn(async (userId: number, workoutDate: string, plan: any) => ({
+      id: 100 + userId,
+      userId,
+      workoutDate,
+      title: plan.title,
+      goal: plan.goal,
+      durationMinutes: plan.durationMinutes,
+      status: "in_progress" as const,
+      exercises: [],
+    })),
+    getWorkoutProgress: vi.fn(async () => ({
+      totalSessions: 1,
+      completedSessions: 0,
+      completionRate: 0,
+      totalMinutes: 0,
+      currentStreak: 0,
+      averageEnergy: null,
+      averageDifficulty: null,
+      trend: [],
+    })),
+    getWorkoutHistory: vi.fn(async () => []),
+    getCoachMessages: vi.fn(async () => []),
+    appendCoachMessage: vi.fn(async () => undefined),
+    clearCoachMessages: vi.fn(async () => undefined),
+  };
+});
+
+vi.mock("./db", async () => {
+  const actual = await vi.importActual<typeof import("./db")>("./db");
+  return { ...actual, ...dbMocks };
+});
+
 import { appRouter } from "./routers";
 import { createContext } from "./_core/context";
+import { sdk } from "./_core/sdk";
 
-describe("Full Application End-to-End & API Integration Suite", () => {
-  const url = ENV.supabaseUrl;
-  const serviceKey = ENV.supabaseServiceRoleKey;
-  const anonKey = ENV.supabaseAnonKey;
+describe("Full Application End-to-End & API Integration Suite (Postgres + JWT)", () => {
+  beforeEach(() => {
+    dbMocks.usersByOpenId.clear();
+    dbMocks.profilesByUserId.clear();
 
-  const admin = createClient(url, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const clientA = createClient(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const clientB = createClient(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
-  const emailA = `athlete_a_${Date.now()}@adaptivee2e.test`;
-  const emailB = `athlete_b_${Date.now()}@adaptivee2e.test`;
-  const password = "ValidPassword123!Secure";
-
-  let userAId: string | null = null;
-  let userBId: string | null = null;
-  let tokenA: string | null = null;
-  let tokenB: string | null = null;
-
-  it("Setup: Creates two test users in Supabase Auth", async () => {
-    const { data: dataA } = await admin.auth.admin.createUser({
-      email: emailA,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: "Athlete Alpha" },
+    dbMocks.usersByOpenId.set("local_user_a", {
+      id: 101,
+      openId: "local_user_a",
+      name: "Athlete Alpha",
+      email: "alpha@example.com",
+      loginMethod: "email",
+      passwordHash: null,
+      emailVerifiedAt: new Date(),
+      phoneNumber: null,
+      phoneVerifiedAt: null,
+      role: "user",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastSignedIn: new Date(),
     });
-    userAId = dataA.user!.id;
 
-    const { data: dataB } = await admin.auth.admin.createUser({
-      email: emailB,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: "Athlete Beta" },
+    dbMocks.usersByOpenId.set("local_user_b", {
+      id: 102,
+      openId: "local_user_b",
+      name: "Athlete Beta",
+      email: "beta@example.com",
+      loginMethod: "email",
+      passwordHash: null,
+      emailVerifiedAt: new Date(),
+      phoneNumber: null,
+      phoneVerifiedAt: null,
+      role: "user",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastSignedIn: new Date(),
     });
-    userBId = dataB.user!.id;
-
-    const { data: loginA } = await clientA.auth.signInWithPassword({
-      email: emailA,
-      password,
-    });
-    tokenA = loginA.session!.access_token;
-
-    const { data: loginB } = await clientB.auth.signInWithPassword({
-      email: emailB,
-      password,
-    });
-    tokenB = loginB.session!.access_token;
-
-    expect(tokenA).toBeTruthy();
-    expect(tokenB).toBeTruthy();
   });
 
-  it("Phase 3 - Rejects unauthenticated request on protected procedures", async () => {
-    const unauthReq = {
-      headers: {},
-    } as any;
-    const unauthRes = {} as any;
-    const unauthCtx = await createContext({ req: unauthReq, res: unauthRes });
+  it("Rejects unauthenticated requests on protected procedures", async () => {
+    const unauthCtx = await createContext({
+      req: { headers: {} } as any,
+      res: {} as any,
+    });
     const caller = appRouter.createCaller(unauthCtx);
 
-    // publicProcedure succeeds with null
-    const me = await caller.auth.me();
-    expect(me).toBeNull();
-
-    // protectedProcedure throws UNAUTHORIZED
+    expect(await caller.auth.me()).toBeNull();
     await expect(caller.profile.get()).rejects.toThrow();
     await expect(caller.history.list()).rejects.toThrow();
-    await expect(caller.workout.startToday()).rejects.toThrow();
+    await expect(caller.workout.start()).rejects.toThrow();
   });
 
-  it("Phase 3 & 4 - Authorizes authenticated user and loads profile & catalog", async () => {
-    const reqA = {
-      headers: { authorization: `Bearer ${tokenA}` },
-    } as any;
-    const resA = {} as any;
-    const ctxA = await createContext({ req: reqA, res: resA });
-    const callerA = appRouter.createCaller(ctxA);
+  it("Authorizes JWT sessions and isolates users cleanly", async () => {
+    const tokenA = await sdk.createSessionToken("local_user_a", {
+      name: "Athlete Alpha",
+    });
+    const tokenB = await sdk.createSessionToken("local_user_b", {
+      name: "Athlete Beta",
+    });
 
-    // auth.me returns User A
-    const meA = await callerA.auth.me();
-    expect(meA).toBeTruthy();
-    expect(meA?.openId).toBe(userAId);
-    expect(meA?.email).toBe(emailA);
-
-    // exercises catalog is accessible
-    const catalog = await callerA.exercises.catalog();
-    expect(Array.isArray(catalog)).toBe(true);
-
-    // profile can be retrieved
-    const profile = await callerA.profile.get();
-    // Default profile or null is handled gracefully
-    expect(profile === null || typeof profile === "object").toBe(true);
-  });
-
-  it("Phase 2 & 3 - User Isolation: User A and User B have strictly isolated contexts", async () => {
-    const reqA = { headers: { authorization: `Bearer ${tokenA}` } } as any;
-    const reqB = { headers: { authorization: `Bearer ${tokenB}` } } as any;
-
-    const ctxA = await createContext({ req: reqA, res: {} as any });
-    const ctxB = await createContext({ req: reqB, res: {} as any });
+    const ctxA = await createContext({
+      req: { headers: { authorization: `Bearer ${tokenA}` } } as any,
+      res: {} as any,
+    });
+    const ctxB = await createContext({
+      req: { headers: { authorization: `Bearer ${tokenB}` } } as any,
+      res: {} as any,
+    });
 
     const callerA = appRouter.createCaller(ctxA);
     const callerB = appRouter.createCaller(ctxB);
@@ -117,41 +133,45 @@ describe("Full Application End-to-End & API Integration Suite", () => {
     const meA = await callerA.auth.me();
     const meB = await callerB.auth.me();
 
-    expect(meA?.openId).toBe(userAId);
-    expect(meB?.openId).toBe(userBId);
-    expect(meA?.openId).not.toBe(meB?.openId);
+    expect(meA?.openId).toBe("local_user_a");
+    expect(meB?.openId).toBe("local_user_b");
+    expect(meA?.id).not.toBe(meB?.id);
+
+    const catalog = await callerA.exercises.catalog();
+    expect(Array.isArray(catalog)).toBe(true);
   });
 
-  it("Phase 1 & 4 - Workout execution and progress flow", async () => {
-    const reqA = { headers: { authorization: `Bearer ${tokenA}` } } as any;
-    const ctxA = await createContext({ req: reqA, res: {} as any });
+  it("Runs profile save, workout generation, progress, and coach flows", async () => {
+    const tokenA = await sdk.createSessionToken("local_user_a", {
+      name: "Athlete Alpha",
+    });
+    const ctxA = await createContext({
+      req: { headers: { authorization: `Bearer ${tokenA}` } } as any,
+      res: {} as any,
+    });
     const callerA = appRouter.createCaller(ctxA);
 
-    // Save profile for User A
     await callerA.profile.save({
       onboardingStep: 8,
       onboardingCompleted: true,
       fitnessLevel: "intermediate",
-      primaryGoal: "hypertrophy",
+      primaryGoal: "strength",
       workoutDaysPerWeek: 4,
       workoutDurationMinutes: 45,
     });
 
-    // Start workout
     const todayPlan = await callerA.workout.today();
-    expect(todayPlan).toBeTruthy();
+    expect(todayPlan.status).toBe("ready");
 
-    const workout = await callerA.workout.start();
-    expect(workout).toBeTruthy();
+    const started = await callerA.workout.start();
+    expect(started.status).toBe("started");
 
-    // Progress summary loads without error
     const progress = await callerA.progress.summary({ days: 30 });
-    expect(progress).toBeTruthy();
     expect(typeof progress.totalSessions).toBe("number");
-  });
 
-  it("Teardown: Cleans up test users from Supabase Auth", async () => {
-    if (userAId) await admin.auth.admin.deleteUser(userAId);
-    if (userBId) await admin.auth.admin.deleteUser(userBId);
+    const answer = await callerA.assistant.ask({
+      question: "Why was this workout selected?",
+    });
+    expect(answer).toContain("strength");
   });
 });

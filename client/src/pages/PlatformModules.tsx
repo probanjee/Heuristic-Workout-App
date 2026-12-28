@@ -5,13 +5,23 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress as ProgressBar } from "@/components/ui/progress";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { supabase } from "@/lib/supabase";
+import { usePreviewMode } from "@/contexts/PreviewContext";
+import { isValidPassword, PASSWORD_POLICY_MESSAGE } from "@/lib/authValidation";
+import {
+  DEMO_ACTIVITY,
+  DEMO_CATALOG,
+  DEMO_EXERCISE_MIX,
+  DEMO_HISTORY,
+  DEMO_PROFILE,
+  DEMO_RECOMMENDATION,
+  getDemoProgressSummary,
+} from "@/lib/demoWorkspace";
 import { trpc } from "@/lib/trpc";
+import { formatReasonDescription, formatReasonLabel } from "@/lib/trainingCopy";
 import {
   ArrowLeft,
   Bell,
   Camera,
-  Loader2,
   Check,
   ChevronRight,
   Clock3,
@@ -19,17 +29,26 @@ import {
   Flame,
   Gauge,
   Layers3,
+  Loader2,
   LockKeyhole,
   LogOut,
-  Settings2,
+  MessageSquareText,
   Search,
+  Settings2,
   ShieldCheck,
-  Sparkles,
   Target,
   Timer,
   TrendingUp,
-  UserRound,
 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -44,21 +63,23 @@ function ModuleHeader({
   description: string;
 }) {
   return (
-    <header>
+    <header className="border-b border-border pb-5">
       <Button
         asChild
         variant="ghost"
-        className="mb-5 gap-2 px-0 text-muted-foreground hover:bg-transparent hover:text-white"
+        className="mb-3 gap-2 px-0 text-secondary-foreground hover:bg-transparent hover:text-foreground"
       >
         <Link href="/">
-          <ArrowLeft className="h-4 w-4" /> Dashboard
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} /> Dashboard
         </Link>
       </Button>
-      <Badge className="bg-primary/10 text-primary">{eyebrow}</Badge>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight text-white">
+      <p className="font-mono text-xs text-muted-foreground">{eyebrow}</p>
+      <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
         {title}
       </h1>
-      <p className="mt-2 max-w-2xl text-muted-foreground">{description}</p>
+      <p className="mt-1.5 max-w-2xl text-sm leading-6 text-secondary-foreground">
+        {description}
+      </p>
     </header>
   );
 }
@@ -70,104 +91,114 @@ function Surface({
   children: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <Card
-      className={`border-white/10 bg-card/70 shadow-xl shadow-black/10 ${className}`}
-    >
-      {children}
-    </Card>
-  );
+  return <Card className={`rounded-[22px] p-0 ${className}`}>{children}</Card>;
 }
 
 export function Exercises() {
-  const query = trpc.exercises.catalog.useQuery();
+  const { isPreviewMode } = usePreviewMode();
+  const query = trpc.exercises.catalog.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const rawCatalog = isPreviewMode ? DEMO_CATALOG : (query.data ?? []);
   const exercises = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const rows = query.data ?? [];
-    return rows.filter(exercise => {
+    return rawCatalog.filter(exercise => {
       const matchesFilter =
         filter === "all" || exercise.primaryMuscle === filter;
       const haystack =
         `${exercise.name} ${exercise.primaryMuscle} ${exercise.equipment} ${exercise.movementPattern}`.toLowerCase();
       return matchesFilter && (!term || haystack.includes(term));
     });
-  }, [filter, query.data, search]);
+  }, [filter, rawCatalog, search]);
   const muscles = Array.from(
-    new Set((query.data ?? []).map(exercise => exercise.primaryMuscle))
+    new Set(rawCatalog.map(exercise => exercise.primaryMuscle))
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-7 p-4 pb-12 sm:p-8">
+    <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <ModuleHeader
-        eyebrow="VERIFIED MOVEMENT LIBRARY"
+        eyebrow="Movement catalog"
         title="Exercises"
-        description="Explore the system-verified movements used by the adaptive engine, with cues, loading guidance, and substitutions."
+        description="System-verified movements used by the recommendation planner, with loading guidance and form instructions"
       />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-md flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            strokeWidth={1.5}
+          />
           <input
             value={search}
             onChange={event => setSearch(event.target.value)}
-            placeholder="Search name, muscle, equipment…"
-            className="h-10 w-full rounded-lg border border-white/10 bg-white/[0.04] pl-10 pr-3 text-sm text-white outline-none placeholder:text-muted-foreground focus:border-primary/60"
+            placeholder="Search name, muscle, equipment"
+            className="h-10 w-full rounded-full border border-border bg-card pr-4 pl-10 text-sm text-foreground shadow-[0_1px_2px_rgba(17,17,19,0.04)] outline-none placeholder:text-muted-foreground focus:border-primary"
           />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {["all", ...muscles].map(value => (
             <Button
               key={value}
               size="sm"
-              variant={filter === value ? "default" : "outline"}
+              variant={filter === value ? "ink" : "outline"}
               onClick={() => setFilter(value)}
-              className="capitalize"
+              className="rounded-full capitalize"
             >
               {value === "all" ? "All movements" : value}
             </Button>
           ))}
         </div>
       </div>
-      {query.isLoading && (
-        <p className="text-muted-foreground">Loading verified movements…</p>
+      {!isPreviewMode && query.isLoading && (
+        <p className="text-sm text-secondary-foreground">
+          Loading verified movements…
+        </p>
+      )}
+      {!isPreviewMode && query.isError && (
+        <Surface className="border-destructive/30">
+          <CardContent className="p-6 text-sm text-destructive">
+            Could not load the exercise catalog right now.
+          </CardContent>
+        </Surface>
       )}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {exercises.map(exercise => (
           <Surface key={exercise.id}>
-            <CardHeader className="pb-3">
+            <CardHeader className="p-5 pb-3">
               <div className="flex items-start justify-between gap-3">
-                <CardTitle className="text-xl text-white">
+                <CardTitle className="text-base font-semibold text-foreground">
                   {exercise.name}
                 </CardTitle>
-                <Badge variant="outline" className="capitalize">
+                <Badge variant="secondary" className="capitalize">
                   {exercise.difficulty}
                 </Badge>
               </div>
-              <p className="text-sm text-primary">
-                {exercise.primaryMuscle} · {exercise.movementPattern}
+              <p className="font-mono text-xs text-muted-foreground capitalize">
+                {exercise.primaryMuscle} ·{" "}
+                {exercise.movementPattern.replaceAll("_", " ")}
               </p>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm leading-6 text-muted-foreground">
+            <CardContent className="space-y-4 px-5 pb-5">
+              <p className="text-sm leading-6 text-secondary-foreground">
                 {exercise.instructions}
               </p>
-              <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-4 text-xs">
+              <div className="grid grid-cols-3 gap-3 border-t border-border pt-4 text-xs">
                 <div>
                   <p className="text-muted-foreground">Equipment</p>
-                  <p className="mt-1 font-medium text-white">
-                    {exercise.equipment}
+                  <p className="mt-1 font-medium text-foreground capitalize">
+                    {exercise.equipment.replaceAll("_", " ")}
                   </p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Sets × reps</p>
-                  <p className="mt-1 font-medium text-white">
+                  <p className="mt-1 font-mono font-medium text-foreground tabular-nums">
                     {exercise.defaultSets} × {exercise.defaultReps}
                   </p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Rest</p>
-                  <p className="mt-1 font-medium text-white">
+                  <p className="mt-1 font-mono font-medium text-foreground tabular-nums">
                     {exercise.restSeconds}s
                   </p>
                 </div>
@@ -176,44 +207,74 @@ export function Exercises() {
           </Surface>
         ))}
       </div>
-      {!query.isLoading && exercises.length === 0 && (
-        <Surface>
-          <CardContent className="p-8 text-center text-muted-foreground">
-            No verified movements match this filter.
-          </CardContent>
-        </Surface>
-      )}
+      {(!isPreviewMode ? !query.isLoading && !query.isError : true) &&
+        exercises.length === 0 && (
+          <Surface>
+            <CardContent className="p-8 text-center text-sm text-secondary-foreground">
+              No verified movements match this filter.
+            </CardContent>
+          </Surface>
+        )}
     </div>
   );
 }
 
 export function Recommendations() {
-  const query = trpc.recommendation.today.useQuery();
-  const recommendation = query.data;
+  const { isPreviewMode } = usePreviewMode();
+  const query = trpc.recommendation.today.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
+  const recommendation = isPreviewMode ? DEMO_RECOMMENDATION : query.data;
   return (
-    <div className="mx-auto max-w-5xl space-y-7 p-4 pb-12 sm:p-8">
+    <div className="mx-auto max-w-5xl space-y-6 pb-8">
       <ModuleHeader
-        eyebrow="ADAPTIVE DECISION ENGINE"
+        eyebrow="Adaptive planner"
         title="Recommendations"
-        description="Understand why today's plan was selected. The recommendation remains deterministic and server-owned; this view only explains the result."
+        description="Deterministic workout rules remain server-owned; inspect the signals behind today's session or ask Coach to explain them"
       />
-      {recommendation?.status === "ready" ? (
+      {!isPreviewMode && query.isLoading ? (
+        <Surface>
+          <CardContent className="p-8 text-sm text-secondary-foreground">
+            Evaluating your training signals…
+          </CardContent>
+        </Surface>
+      ) : !isPreviewMode && query.isError ? (
+        <Surface className="border-destructive/30">
+          <CardContent className="p-8 text-sm text-destructive">
+            Could not load recommendations right now. Please refresh after
+            signing in.
+          </CardContent>
+        </Surface>
+      ) : recommendation?.status === "ready" ? (
         <>
-          <Surface className="overflow-hidden">
-            <CardContent className="relative p-7 sm:p-10">
-              <div className="absolute right-8 top-8 text-primary/20">
-                <Sparkles className="h-24 w-24" />
+          <Surface>
+            <CardContent className="p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Badge className="border border-[#4cc38a]/30 bg-[#4cc38a]/15 text-[#4cc38a] hover:bg-[#4cc38a]/15">
+                  Ready for today
+                </Badge>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 rounded-full"
+                >
+                  <Link href="/assistant?q=Why%20was%20this%20workout%20selected%3F">
+                    <MessageSquareText
+                      className="h-3.5 w-3.5"
+                      strokeWidth={1.5}
+                    />{" "}
+                    Ask Coach about this plan
+                  </Link>
+                </Button>
               </div>
-              <Badge className="bg-primary/10 text-primary">
-                READY FOR TODAY
-              </Badge>
-              <h2 className="mt-5 max-w-2xl text-3xl font-semibold text-white">
+              <h2 className="mt-5 max-w-2xl text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {recommendation.title}
               </h2>
-              <p className="mt-3 max-w-2xl text-muted-foreground">
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary-foreground">
                 {recommendation.summary}
               </p>
-              <div className="mt-7 grid gap-3 sm:grid-cols-3">
+              <div className="mt-6 grid gap-3 sm:grid-cols-3">
                 <Metric
                   label="Duration"
                   value={`${recommendation.durationMinutes}m`}
@@ -233,24 +294,26 @@ export function Recommendations() {
             </CardContent>
           </Surface>
           <Surface>
-            <CardHeader>
-              <CardTitle className="text-white">Decision signals</CardTitle>
+            <CardHeader className="p-6 pb-4">
+              <CardTitle className="text-lg text-foreground">
+                Decision signals
+              </CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
+            <CardContent className="grid gap-3 px-6 pb-6 sm:grid-cols-2">
               {recommendation.reasons.map(reason => (
                 <div
                   key={reason}
-                  className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                  className="flex items-start gap-3 rounded-xl border border-border bg-background p-4"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Check className="h-4 w-4" />
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <Check className="h-4 w-4" strokeWidth={1.75} />
                   </div>
                   <div>
-                    <p className="font-medium text-white">
-                      {reason.replaceAll("_", " ")}
+                    <p className="text-sm font-semibold text-foreground">
+                      {formatReasonLabel(reason)}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      Applied by the adaptive ruleset
+                    <p className="mt-1 text-xs leading-5 text-secondary-foreground">
+                      {formatReasonDescription(reason)}
                     </p>
                   </div>
                 </div>
@@ -261,16 +324,17 @@ export function Recommendations() {
       ) : (
         <Surface>
           <CardContent className="p-8">
-            <p className="font-medium text-white">
-              Complete your profile to unlock recommendations.
+            <p className="font-semibold text-foreground">
+              Complete your profile to unlock recommendations
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-secondary-foreground">
               Missing:{" "}
               {recommendation?.missingFields?.join(", ") ?? "profile data"}.
             </p>
-            <Button asChild className="mt-5">
+            <Button asChild size="lg" className="mt-5 gap-2 rounded-full">
               <Link href="/onboarding">
-                Continue onboarding <ChevronRight className="ml-2 h-4 w-4" />
+                Continue onboarding{" "}
+                <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
               </Link>
             </Button>
           </CardContent>
@@ -281,33 +345,38 @@ export function Recommendations() {
 }
 
 export function Consistency() {
-  const query = trpc.progress.summary.useQuery();
-  const data = query.data;
+  const { isPreviewMode } = usePreviewMode();
+  const query = trpc.progress.summary.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
+  const data = isPreviewMode ? getDemoProgressSummary() : query.data;
+  const showLoading = !isPreviewMode && query.isLoading;
+  const showError = !isPreviewMode && query.error;
   return (
-    <div className="mx-auto max-w-5xl space-y-7 p-4 pb-12 sm:p-8">
+    <div className="mx-auto max-w-5xl space-y-6 pb-8">
       <ModuleHeader
-        eyebrow="CONSISTENCY SYSTEM"
+        eyebrow="Habit tracking"
         title="Your rhythm"
-        description="Consistency is measured from completed sessions, not planned intentions. Use the trend to see where your training habit is strongest."
+        description="Consistency is measured strictly from completed sessions rather than planned intentions"
       />
-      {query.isLoading && (
+      {showLoading && (
         <Surface>
-          <CardContent className="p-8 text-sm text-muted-foreground">
+          <CardContent className="p-8 text-sm text-secondary-foreground">
             Loading consistency data…
           </CardContent>
         </Surface>
       )}
-      {query.error && (
+      {showError && (
         <Surface>
-          <CardContent className="p-8 text-sm text-muted-foreground">
+          <CardContent className="p-8 text-sm text-secondary-foreground">
             Consistency data is temporarily unavailable. Return to the dashboard
             and try again.
           </CardContent>
         </Surface>
       )}
-      {!query.isLoading && !query.error && !data && (
+      {!showLoading && !showError && !data && (
         <Surface>
-          <CardContent className="p-8 text-sm text-muted-foreground">
+          <CardContent className="p-8 text-sm text-secondary-foreground">
             Complete onboarding and a workout to start building your consistency
             record.
           </CardContent>
@@ -333,30 +402,49 @@ export function Consistency() {
             />
           </div>
           <Surface>
-            <CardHeader>
-              <CardTitle className="text-white">Last seven days</CardTitle>
+            <CardHeader className="p-6 pb-4">
+              <CardTitle className="text-lg text-foreground">
+                Seven-day attendance
+              </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-7 gap-2 sm:gap-4">
+            <CardContent className="px-6 pb-6">
+              <div className="grid grid-cols-7 gap-2 sm:gap-3">
                 {data.trend.map(day => (
-                  <div key={day.date} className="text-center">
+                  <div
+                    key={day.date}
+                    className={`rounded-2xl border p-2.5 text-center sm:p-3 ${
+                      day.completed
+                        ? "border-[#b4f135]/40 bg-[#b4f135] text-[#0b0c0e]"
+                        : "border-border bg-background text-foreground"
+                    }`}
+                  >
                     <div
-                      className={`mx-auto flex h-24 items-end justify-center rounded-xl p-2 ${day.completed ? "bg-primary/15" : "bg-white/[0.04]"}`}
+                      className={`mx-auto flex h-5 w-5 items-center justify-center rounded-full ${
+                        day.completed
+                          ? "bg-[#0b0c0e] text-[#b4f135]"
+                          : "border border-border bg-card"
+                      }`}
                     >
-                      <div
-                        className={`w-full rounded-md ${day.completed ? "h-full bg-primary shadow-[0_0_24px_rgba(191,255,0,0.28)]" : "h-2 bg-white/10"}`}
-                      />
+                      {day.completed ? (
+                        <Check className="h-3 w-3" strokeWidth={2.5} />
+                      ) : null}
                     </div>
-                    <p className="mt-2 text-[10px] text-muted-foreground">
+                    <p className="mt-2.5 font-mono text-[11px] font-medium tabular-nums">
                       {day.date.slice(5)}
+                    </p>
+                    <p
+                      className={`mt-0.5 text-[11px] ${
+                        day.completed
+                          ? "font-medium text-[#0b0c0e]/85"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {day.completed ? "Done" : "Rest"}
                     </p>
                   </div>
                 ))}
               </div>
-              <ProgressBar
-                value={data.completionRate}
-                className="mt-7 h-2 bg-white/10 [&>div]:bg-primary"
-              />
+              <ProgressBar value={data.completionRate} className="mt-6 h-2" />
             </CardContent>
           </Surface>
         </>
@@ -366,73 +454,117 @@ export function Consistency() {
 }
 
 export function Notifications() {
-  const profile = trpc.profile.get.useQuery();
-  const activity = trpc.notifications.activity.useQuery();
+  const { isPreviewMode } = usePreviewMode();
+  const [sandboxReminderEnabled, setSandboxReminderEnabled] = useState(
+    Boolean(DEMO_PROFILE.reminderEnabled)
+  );
+  const profile = trpc.profile.get.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
+  const activity = trpc.notifications.activity.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
   const save = trpc.reminders.preferences.useMutation({
     onSuccess: () => {
       profile.refetch();
       toast.success("Notification preference saved.");
     },
+    onError: error => {
+      toast.error(
+        error?.message ?? "Could not update notification preferences."
+      );
+    },
   });
-  const enabled = Boolean(profile.data?.reminderEnabled);
-  const preferred = profile.data?.preferredWorkoutTime ?? "07:00";
+  const activeProfile = isPreviewMode ? DEMO_PROFILE : profile.data;
+  const activeActivity = isPreviewMode ? DEMO_ACTIVITY : activity.data;
+  const enabled = isPreviewMode
+    ? sandboxReminderEnabled
+    : Boolean(activeProfile?.reminderEnabled);
+  const preferred = activeProfile?.preferredWorkoutTime ?? "07:00";
   return (
-    <div className="mx-auto max-w-4xl space-y-7 p-4 pb-12 sm:p-8">
+    <div className="mx-auto max-w-4xl space-y-6 pb-8">
       <ModuleHeader
-        eyebrow="RECOVERY-AWARE DELIVERY"
+        eyebrow="Schedule reminders"
         title="Notifications"
-        description="Control workout reminders while the scheduled delivery boundary remains safely disabled until production activation is approved."
+        description="Manage preferred workout reminder times and review recent training activity"
       />
+      {!isPreviewMode && (profile.isError || activity.isError) && (
+        <Surface className="border-destructive/30">
+          <CardContent className="p-5 text-sm text-destructive">
+            Could not load reminder settings or recent activity. Check your
+            connection and refresh.
+          </CardContent>
+        </Surface>
+      )}
       <Surface>
-        <CardContent className="flex flex-col gap-6 p-7 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Bell className="h-5 w-5" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-foreground">
+                <Bell className="h-4 w-4" strokeWidth={1.5} />
               </div>
               <div>
-                <h2 className="font-semibold text-white">Workout reminders</h2>
-                <p className="text-sm text-muted-foreground">
+                <h2 className="font-semibold text-foreground">
+                  Workout reminders
+                </h2>
+                <p className="text-sm text-secondary-foreground">
                   {enabled
                     ? `Preferred time ${preferred}`
                     : "Reminders are currently off"}
                 </p>
               </div>
             </div>
-            <p className="mt-5 max-w-xl text-sm leading-6 text-muted-foreground">
-              Your preference is persisted to your profile. No reminder is
-              dispatched while the Heartbeat callback is disabled.
+            <p className="mt-4 max-w-xl text-sm leading-6 text-secondary-foreground">
+              Your preference is saved to your profile. Scheduled delivery is
+              activated separately in your production deployment configuration.
             </p>
           </div>
           <Button
             disabled={save.isPending}
-            onClick={() =>
+            size="lg"
+            variant={enabled ? "outline" : "default"}
+            className="rounded-full"
+            onClick={() => {
+              if (isPreviewMode) {
+                setSandboxReminderEnabled(current => {
+                  const next = !current;
+                  toast.info(
+                    `Sandbox reminder preference set to ${next ? "on" : "off"}.`
+                  );
+                  return next;
+                });
+                return;
+              }
               save.mutate({
                 enabled: !enabled,
                 preferredWorkoutTime: preferred,
-              })
-            }
+              });
+            }}
           >
             {enabled ? "Turn off" : "Turn on"}
           </Button>
         </CardContent>
       </Surface>
       <Surface>
-        <CardHeader>
-          <CardTitle className="text-white">Recent activity</CardTitle>
+        <CardHeader className="p-6 pb-4">
+          <CardTitle className="text-lg text-foreground">
+            Recent activity
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {activity.data?.events.length ? (
-            activity.data.events.map(event => (
+        <CardContent className="space-y-2 px-6 pb-6">
+          {activeActivity?.events.length ? (
+            activeActivity.events.map(event => (
               <div
                 key={event.id}
-                className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] p-3"
+                className="flex items-center justify-between rounded-xl border border-border bg-background px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-white">
+                  <p className="text-sm font-medium text-foreground">
                     {event.label}
                   </p>
-                  <p className="text-xs text-muted-foreground">{event.date}</p>
+                  <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {event.date}
+                  </p>
                 </div>
                 <Badge variant="outline" className="capitalize">
                   {event.status.replace("_", " ")}
@@ -440,9 +572,9 @@ export function Notifications() {
               </div>
             ))
           ) : (
-            <p className="text-sm text-muted-foreground">
-              No notification activity yet. Workout activity will appear here
-              once sessions are recorded.
+            <p className="text-sm text-secondary-foreground">
+              No notification activity yet. Workout activity will appear once
+              sessions are recorded.
             </p>
           )}
         </CardContent>
@@ -453,13 +585,20 @@ export function Notifications() {
 
 export function Profile() {
   const { logout } = useAuth();
-  const profile = trpc.profile.get.useQuery();
-  const user = trpc.auth.me.useQuery();
+  const { isPreviewMode, openAuthModal } = usePreviewMode();
+  const profile = trpc.profile.get.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
+  const user = trpc.auth.me.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
   const utils = trpc.useUtils();
   const identity = trpc.profile.updateIdentity.useMutation();
   const saveProfile = trpc.profile.save.useMutation();
   const uploadAvatar = trpc.profile.uploadAvatar.useMutation();
+  const changePassword = trpc.auth.changePassword.useMutation();
   const data = profile.data;
+  const displayData = isPreviewMode ? DEMO_PROFILE : profile.data;
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [heightCm, setHeightCm] = useState("");
@@ -468,23 +607,30 @@ export function Profile() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const isUpdatingPassword = changePassword.isPending;
 
   useEffect(() => {
-    setName(user.data?.name ?? "");
-    setAge(data?.age?.toString() ?? "");
-    setHeightCm(data?.heightCm?.toString() ?? "");
-    setWeightKg(data?.weightKg?.toString() ?? "");
-    setQuotePreference(data?.quotePreference ?? "balanced");
+    setName(isPreviewMode ? "Sandbox Athlete" : (user.data?.name ?? ""));
+    setAge(displayData?.age?.toString() ?? "");
+    setHeightCm(displayData?.heightCm?.toString() ?? "");
+    setWeightKg(displayData?.weightKg?.toString() ?? "");
+    setQuotePreference(displayData?.quotePreference ?? "balanced");
   }, [
+    isPreviewMode,
     user.data?.name,
-    data?.age,
-    data?.heightCm,
-    data?.weightKg,
-    data?.quotePreference,
+    displayData?.age,
+    displayData?.heightCm,
+    displayData?.weightKg,
+    displayData?.quotePreference,
   ]);
 
   const save = async () => {
+    if (isPreviewMode) {
+      toast.info(
+        "Interactive UI preview mode active. Sign in to save profile changes to PostgreSQL."
+      );
+      return;
+    }
     await identity.mutateAsync({ name });
     await saveProfile.mutateAsync({
       onboardingStep: data?.onboardingStep ?? 0,
@@ -519,28 +665,27 @@ export function Profile() {
   };
 
   const updatePassword = async () => {
-    if (newPassword.length < 8) {
-      toast.error("Use at least 8 characters for your new password.");
+    if (!isValidPassword(newPassword)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
     if (newPassword !== confirmPassword) {
       toast.error("New passwords do not match.");
       return;
     }
-    setIsUpdatingPassword(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) throw error;
+      await changePassword.mutateAsync({
+        currentPassword,
+        newPassword,
+      });
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Password updated successfully.");
+      toast.success("Password updated.");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Could not update password."
       );
-    } finally {
-      setIsUpdatingPassword(false);
     }
   };
 
@@ -598,7 +743,7 @@ export function Profile() {
       reader.readAsDataURL(file);
     });
     await uploadAvatar.mutateAsync({
-      fileName: `${file.name.replace(/\\.[^/.]+$/, "")}.webp`,
+      fileName: `${file.name.replace(/\.[^/.]+$/, "")}.webp`,
       contentType: "image/webp",
       dataUrl,
     });
@@ -607,31 +752,31 @@ export function Profile() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7 p-4 pb-12 sm:p-8">
+    <div className="mx-auto max-w-5xl space-y-6 pb-8">
       <ModuleHeader
-        eyebrow="ATHLETE PROFILE"
+        eyebrow="Athlete account"
         title="Profile"
-        description="Your identity, body metrics, and adaptive training inputs in one place."
+        description="Identity, body metrics, and training profile configuration"
       />
-      <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <Surface>
-          <CardHeader>
+          <CardHeader className="p-6 pb-4">
             <div className="flex items-center gap-4">
               <label className="group relative cursor-pointer">
-                <Avatar className="h-20 w-20 border border-primary/40 shadow-[0_0_24px_rgba(191,255,0,0.15)]">
+                <Avatar className="h-16 w-16 border border-border">
                   <AvatarImage
                     src={data?.avatarUrl ?? undefined}
                     alt={`${name || "Athlete"} profile photo`}
                   />
-                  <AvatarFallback className="bg-primary/15 text-xl text-primary">
+                  <AvatarFallback className="bg-secondary text-lg font-semibold text-foreground">
                     {(name || "A").slice(0, 1).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
+                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
                   {uploadAvatar.isPending ? (
-                    <Loader2 className="h-5 w-5 animate-spin text-white" />
+                    <Loader2 className="h-4 w-4 animate-spin text-white" />
                   ) : (
-                    <Camera className="h-5 w-5 text-white" />
+                    <Camera className="h-4 w-4 text-white" strokeWidth={1.5} />
                   )}
                 </span>
                 <input
@@ -646,16 +791,16 @@ export function Profile() {
                 />
               </label>
               <div>
-                <CardTitle className="text-white">
+                <CardTitle className="text-lg font-semibold text-foreground">
                   {name || "Athlete"}
                 </CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Tap the photo to upload a profile picture
+                <p className="mt-1 text-xs text-secondary-foreground">
+                  Tap the photo to upload a profile image
                 </p>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-5 px-6 pb-6">
             <div className="grid gap-4 sm:grid-cols-2">
               <ProfileInput label="Full name" value={name} onChange={setName} />
               <ProfileInput
@@ -683,53 +828,53 @@ export function Profile() {
                 type="number"
               />
             </div>
-            <label className="block text-sm text-muted-foreground">
-              Motivation style
+            <label className="block text-xs font-medium text-secondary-foreground">
+              Training cue style
               <select
                 value={quotePreference}
                 onChange={event => setQuotePreference(event.target.value)}
-                className="mt-2 h-10 w-full rounded-md border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-primary/60"
+                className="mt-1.5 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
               >
                 <option value="balanced">Balanced</option>
                 <option value="focus">Focused</option>
                 <option value="recovery">Recovery-minded</option>
                 <option value="encouragement">Encouraging</option>
               </select>
-              <span className="mt-1 block text-xs text-muted-foreground">
-                Choose the tone shown in your dashboard’s rotating training
-                quotes.
-              </span>
             </label>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="mb-4 flex items-center gap-2">
-                <LockKeyhole className="h-4 w-4 text-primary" />
-                <div>
-                  <p className="font-medium text-white">Password</p>
-                  <p className="text-xs text-muted-foreground">
-                    Change it securely from your profile.
-                  </p>
-                </div>
+            <div className="rounded-xl border border-border bg-background p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <LockKeyhole
+                  className="h-4 w-4 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
+                <p className="text-sm font-semibold text-foreground">
+                  Password
+                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <ProfileInput
-                  label="Current password"
+                  label="Current"
                   value={currentPassword}
                   onChange={setCurrentPassword}
                   type="password"
                 />
                 <ProfileInput
-                  label="New password"
+                  label="New"
                   value={newPassword}
                   onChange={setNewPassword}
                   type="password"
                 />
                 <ProfileInput
-                  label="Confirm new password"
+                  label="Confirm"
                   value={confirmPassword}
                   onChange={setConfirmPassword}
                   type="password"
                 />
               </div>
+              <p className="mt-2.5 text-[11px] text-secondary-foreground">
+                Use 8+ chars with 1 uppercase, 1 lowercase, 1 number, and 1
+                special character.
+              </p>
               <Button
                 onClick={() => void updatePassword()}
                 disabled={
@@ -739,68 +884,94 @@ export function Profile() {
                   !confirmPassword
                 }
                 variant="outline"
-                className="mt-4"
+                size="sm"
+                className="mt-4 rounded-full"
               >
                 {isUpdatingPassword ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
                 ) : null}
                 Change password
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button
                 onClick={() => void save()}
                 disabled={identity.isPending || saveProfile.isPending}
-                className="w-full sm:w-auto"
+                size="lg"
+                className="w-full rounded-full sm:w-auto"
               >
                 {identity.isPending || saveProfile.isPending ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : null}
                 Save profile
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void logout()}
-                className="w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                Sign out
-              </Button>
+              {isPreviewMode ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={openAuthModal}
+                  className="w-full rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] hover:bg-[#c6f754] sm:w-auto"
+                >
+                  Sign in / Create account
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => void logout()}
+                  className="w-full rounded-full border-[#e5484d]/35 bg-[#e5484d]/10 text-[#f87171] hover:bg-[#e5484d]/20 sm:w-auto"
+                >
+                  <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                  Sign out
+                </Button>
+              )}
             </div>
-            <ProfileRow
-              label="Primary goal"
-              value={data?.primaryGoal?.replaceAll("_", " ") ?? "Not set"}
-            />
-            <ProfileRow
-              label="Experience"
-              value={data?.fitnessLevel ?? "Not set"}
-            />
-            <ProfileRow
-              label="Environment"
-              value={data?.environment ?? "Not set"}
-            />
+            <div className="space-y-3 border-t border-border pt-4">
+              <ProfileRow
+                label="Primary goal"
+                value={
+                  displayData?.primaryGoal?.replaceAll("_", " ") ?? "Not set"
+                }
+              />
+              <ProfileRow
+                label="Experience"
+                value={displayData?.fitnessLevel ?? "Not set"}
+              />
+              <ProfileRow
+                label="Environment"
+                value={displayData?.environment ?? "Not set"}
+              />
+            </div>
           </CardContent>
         </Surface>
         <Surface>
-          <CardContent className="flex h-full flex-col justify-between p-7">
+          <CardContent className="flex h-full flex-col justify-between p-6">
             <div>
-              <ShieldCheck className="h-6 w-6 text-primary" />
-              <h2 className="mt-5 text-xl font-semibold text-white">
-                Adaptive profile status
+              <ShieldCheck
+                className="h-5 w-5 text-muted-foreground"
+                strokeWidth={1.5}
+              />
+              <h2 className="mt-4 text-lg font-semibold text-foreground">
+                Profile completeness
               </h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {data?.onboardingCompleted
-                  ? "Your profile is complete and actively shaping recommendations."
-                  : "Finish onboarding to unlock a plan shaped around your training profile."}
+              <p className="mt-2 text-sm leading-6 text-secondary-foreground">
+                {displayData?.onboardingCompleted
+                  ? "Your profile is complete and actively shaping daily workout recommendations."
+                  : "Finish onboarding to unlock a daily plan shaped around your equipment and recovery."}
               </p>
             </div>
-            <Button asChild className="mt-8 w-full">
+            <Button
+              asChild
+              variant="ink"
+              size="lg"
+              className="mt-8 w-full gap-2 rounded-full"
+            >
               <Link href="/onboarding">
-                {data?.onboardingCompleted
+                {displayData?.onboardingCompleted
                   ? "Review onboarding"
                   : "Complete profile"}
-                <ChevronRight className="ml-2 h-4 w-4" />
+                <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
               </Link>
             </Button>
           </CardContent>
@@ -810,164 +981,422 @@ export function Profile() {
   );
 }
 
+type WearableProviderId = "apple_health" | "google_health_connect" | "garmin";
+
 export function Settings() {
-  const user = trpc.auth.me.useQuery();
-  const profile = trpc.profile.get.useQuery();
+  const { isPreviewMode } = usePreviewMode();
+  const utils = trpc.useUtils();
+  const user = trpc.auth.me.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
+  const profile = trpc.profile.get.useQuery(undefined, {
+    enabled: !isPreviewMode,
+  });
+  const importRecovery = trpc.wearables.importRecovery.useMutation({
+    onSuccess: async res => {
+      await Promise.all([
+        utils.profile.get.invalidate(),
+        utils.recommendation.today.invalidate(),
+        utils.workout.today.invalidate(),
+      ]);
+      toast.success(
+        `Synced recovery calibration (Sleep ${res.sleepQuality}/5 · Fatigue ${res.fatigueLevel}/5).`
+      );
+    },
+    onError: error => {
+      toast.error(error?.message ?? "Wearable sync failed.");
+    },
+  });
+
+  const [provider, setProvider] = useState<WearableProviderId>("apple_health");
+  const [sleepHours, setSleepHours] = useState("7.2");
+  const [hrvMs, setHrvMs] = useState("64");
+  const [restingHrBpm, setRestingHrBpm] = useState("56");
+  const [readinessScore, setReadinessScore] = useState("78");
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  const syncWearableSnapshot = () => {
+    if (isPreviewMode) {
+      toast.info(
+        "Sandbox preview: Sign in to save Apple Health / Health Connect / Garmin recovery to Postgres."
+      );
+      return;
+    }
+    importRecovery.mutate({
+      provider,
+      sleepHours: sleepHours ? Number(sleepHours) : undefined,
+      hrvMs: hrvMs ? Number(hrvMs) : undefined,
+      restingHrBpm: restingHrBpm ? Number(restingHrBpm) : undefined,
+      readinessScore: readinessScore ? Number(readinessScore) : undefined,
+    });
+  };
+
+  const handleWearableExportFile = async (
+    targetProvider: WearableProviderId,
+    file: File
+  ) => {
+    setProvider(targetProvider);
+    const text = await file.text();
+    let nextReadiness = Number(readinessScore) || 75;
+    let nextSleep = Number(sleepHours) || 7.2;
+    let nextHrv = Number(hrvMs) || 64;
+    let nextRhr = Number(restingHrBpm) || 56;
+
+    try {
+      if (file.name.toLowerCase().endsWith(".json")) {
+        const parsed = JSON.parse(text) as Record<string, unknown>;
+        if (typeof parsed.sleepHours === "number")
+          nextSleep = parsed.sleepHours;
+        if (typeof parsed.hrvMs === "number")
+          nextHrv = Math.round(parsed.hrvMs);
+        if (typeof parsed.restingHeartRate === "number")
+          nextRhr = Math.round(parsed.restingHeartRate);
+        if (typeof parsed.readinessScore === "number")
+          nextReadiness = Math.round(parsed.readinessScore);
+      } else {
+        const rhrMatch = text.match(/RestingHeartRate[^0-9]*([0-9]{2,3})/i);
+        const hrvMatch = text.match(/HeartRateVariability[^0-9]*([0-9]{2,3})/i);
+        if (rhrMatch) nextRhr = Number(rhrMatch[1]);
+        if (hrvMatch) nextHrv = Number(hrvMatch[1]);
+      }
+    } catch {
+      // Keep editable fields when export schema varies
+    }
+
+    setSleepHours(String(nextSleep));
+    setHrvMs(String(nextHrv));
+    setRestingHrBpm(String(nextRhr));
+    setReadinessScore(String(nextReadiness));
+
+    if (!isPreviewMode) {
+      importRecovery.mutate({
+        provider: targetProvider,
+        sleepHours: nextSleep,
+        hrvMs: nextHrv,
+        restingHrBpm: nextRhr,
+        readinessScore: nextReadiness,
+      });
+    } else {
+      toast.info(`Parsed ${file.name} in sandbox mode.`);
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-4xl space-y-7 p-4 pb-12 sm:p-8">
+    <div className="mx-auto max-w-4xl space-y-6 pb-8">
       <ModuleHeader
-        eyebrow="PLATFORM CONTROLS"
+        eyebrow="Platform controls"
         title="Settings"
-        description="Review account, privacy, and platform behavior. Provider credentials and scheduled delivery remain managed outside the client."
+        description="Account authentication, wearable recovery sync, offline PWA installation, and privacy overview"
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <SettingCard
           icon={LockKeyhole}
           title="Authentication"
-          detail={`Signed in with ${user.data?.loginMethod ?? "managed session"}.`}
+          detail={`Signed in with ${user.data?.loginMethod ?? (isPreviewMode ? "sandbox preview" : "managed session")}`}
         />
         <SettingCard
           icon={Settings2}
           title="Adaptive behavior"
-          detail={`Recovery signal: ${profile.data?.recoveryFeeling ?? "not configured"}.`}
+          detail={`Recovery signal: ${profile.data?.recoveryFeeling ?? (isPreviewMode ? "steady" : "not configured")}`}
         />
         <SettingCard
           icon={Bell}
-          title="Delivery boundary"
-          detail="Heartbeat callbacks are disabled until deployment approval."
+          title="Scheduled reminders"
+          detail="Reminder dispatch runs only when production scheduler credentials are configured"
         />
         <SettingCard
           icon={ShieldCheck}
           title="Privacy"
-          detail="Your workout records are scoped to your authenticated account."
+          detail="Workout records and session feedback remain scoped to your authenticated user"
         />
       </div>
+
+      {/* Wearable & Health Sync Card */}
+      <Surface>
+        <CardHeader className="p-6 pb-3">
+          <CardTitle className="text-lg text-foreground">
+            Wearable & health readiness sync
+          </CardTitle>
+          <p className="mt-1 text-sm text-secondary-foreground">
+            Import sleep, HRV, resting heart rate, or readiness exports from
+            Apple Health, Google Health Connect, or Garmin Connect to calibrate
+            your daily volume automatically.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-5 px-6 pb-6">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                {
+                  id: "apple_health",
+                  name: "Apple Health",
+                  hint: "Import export.xml or enter metrics",
+                  accept: ".xml,.json",
+                },
+                {
+                  id: "google_health_connect",
+                  name: "Health Connect",
+                  hint: "Import Android JSON snapshot",
+                  accept: ".json",
+                },
+                {
+                  id: "garmin",
+                  name: "Garmin Connect",
+                  hint: "Import Garmin CSV / JSON export",
+                  accept: ".csv,.json",
+                },
+              ] as const
+            ).map(item => {
+              const selected = provider === item.id;
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => setProvider(item.id)}
+                  className={`cursor-pointer rounded-2xl border p-4 transition-colors ${
+                    selected
+                      ? "border-[#b4f135]/55 bg-[#b4f135]/5"
+                      : "border-border bg-card hover:bg-background/60"
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-foreground">
+                    {item.name}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {item.hint}
+                  </p>
+                  <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium text-foreground hover:bg-secondary">
+                    <span>Upload export</span>
+                    <input
+                      type="file"
+                      accept={item.accept}
+                      className="sr-only"
+                      onChange={event => {
+                        const file = event.target.files?.[0];
+                        if (file) {
+                          void handleWearableExportFile(item.id, file);
+                        }
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <ProfileInput
+              label="Sleep (hours)"
+              value={sleepHours}
+              onChange={setSleepHours}
+              type="number"
+            />
+            <ProfileInput
+              label="HRV (ms)"
+              value={hrvMs}
+              onChange={setHrvMs}
+              type="number"
+            />
+            <ProfileInput
+              label="Resting HR (bpm)"
+              value={restingHrBpm}
+              onChange={setRestingHrBpm}
+              type="number"
+            />
+            <ProfileInput
+              label="Readiness (1–100)"
+              value={readinessScore}
+              onChange={setReadinessScore}
+              type="number"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              disabled={importRecovery.isPending}
+              onClick={syncWearableSnapshot}
+              className="rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] hover:bg-[#c6f754]"
+            >
+              {importRecovery.isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              Calibrate training from health metrics
+            </Button>
+            {installPrompt ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  installPrompt.prompt();
+                  await installPrompt.userChoice;
+                  setInstallPrompt(null);
+                }}
+                className="rounded-full"
+              >
+                Install Heuristic PWA
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                PWA offline cache active — use browser Install / Add to Home
+                Screen on Android or iPhone.
+              </span>
+            )}
+          </div>
+        </CardContent>
+      </Surface>
     </div>
   );
 }
 
 export function WorkoutVisuals({ days = 30 }: { days?: number }) {
+  const { isPreviewMode } = usePreviewMode();
   const rangeInput = useMemo(() => ({ days }), [days]);
-  const progress = trpc.progress.summary.useQuery(rangeInput);
-  const history = trpc.history.list.useQuery(rangeInput);
-  const mix = trpc.analytics.exerciseMix.useQuery(rangeInput);
-  const rows = history.data ?? [];
+  const progress = trpc.progress.summary.useQuery(rangeInput, {
+    enabled: !isPreviewMode,
+  });
+  const history = trpc.history.list.useQuery(rangeInput, {
+    enabled: !isPreviewMode,
+  });
+  const mix = trpc.analytics.exerciseMix.useQuery(rangeInput, {
+    enabled: !isPreviewMode,
+  });
+  const activeProgress = isPreviewMode
+    ? getDemoProgressSummary()
+    : progress.data;
+  const rows = isPreviewMode ? DEMO_HISTORY : (history.data ?? []);
+  const mixRows = isPreviewMode ? DEMO_EXERCISE_MIX : (mix.data ?? []);
   const volume = rows.reduce((sum, row) => sum + (row.setCount ?? 0), 0);
-  const maxSets = Math.max(
-    1,
-    ...(mix.data ?? []).slice(0, 5).map(item => item.sets)
-  );
-  const maxMinutes = Math.max(
-    1,
-    ...rows.slice(0, 7).map(row => row.durationMinutes)
-  );
-  const [hovered, setHovered] = useState<string | null>(null);
+  const maxSets = Math.max(1, ...mixRows.slice(0, 5).map(item => item.sets));
+  const chartData = rows
+    .slice(0, 7)
+    .reverse()
+    .map(row => ({
+      id: row.id,
+      date: row.workoutDate.slice(5),
+      fullDate: row.workoutDate,
+      durationMinutes: row.durationMinutes,
+    }));
+
   return (
     <Surface>
-      <CardHeader>
+      <CardHeader className="p-6 pb-4">
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-white">Training cockpit</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              A visual read on completed work, volume, and consistency.
+            <CardTitle className="text-lg font-semibold text-foreground">
+              Session duration & movement distribution
+            </CardTitle>
+            <p className="mt-1 text-sm text-secondary-foreground">
+              Recent completed session durations paired with logged set totals
             </p>
           </div>
-          <Gauge className="h-5 w-5 text-primary" />
+          <Gauge className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
         </div>
       </CardHeader>
-      <CardContent className="space-y-7">
-        <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+      <CardContent className="space-y-6 px-6 pb-6">
+        <div className="grid gap-6 lg:grid-cols-[1.5fr_0.8fr]">
           <div>
-            <p className="mb-3 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-              Session duration
+            <p className="mb-3 font-mono text-xs text-muted-foreground">
+              Session duration (min)
             </p>
-            <div className="flex h-36 items-end gap-2">
-              {rows
-                .slice(0, 7)
-                .reverse()
-                .map(row => (
-                  <div
-                    key={row.id}
-                    className="relative flex flex-1 flex-col items-center gap-2"
-                    onMouseEnter={() => setHovered(`duration-${row.id}`)}
-                    onMouseLeave={() => setHovered(null)}
-                    onFocus={() => setHovered(`duration-${row.id}`)}
-                    onBlur={() => setHovered(null)}
-                    tabIndex={0}
-                  >
-                    {hovered === `duration-${row.id}` && (
-                      <div
-                        id={`duration-tip-${row.id}`}
-                        role="tooltip"
-                        className="absolute bottom-full z-10 mb-2 rounded-lg border border-primary/30 bg-black/90 px-3 py-2 text-xs text-white shadow-xl"
-                      >
-                        <strong>{row.durationMinutes} min</strong>
-                        <span className="ml-2 text-muted-foreground">
-                          {row.workoutDate}
-                        </span>
-                      </div>
-                    )}
-                    <div
-                      className="w-full rounded-t-lg bg-primary/80 transition-opacity hover:opacity-80"
-                      style={{
-                        height: `${Math.max(12, (row.durationMinutes / maxMinutes) * 100)}%`,
-                      }}
-                      role="img"
-                      aria-label={`${row.durationMinutes} minutes on ${row.workoutDate}`}
-                      aria-describedby={`duration-tip-${row.id}`}
+            {chartData.length > 0 ? (
+              <div
+                className="h-64 w-full rounded-2xl border border-border bg-background p-4"
+                role="img"
+                aria-label={`Session duration chart across ${chartData.length} recent sessions`}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData}>
+                    <CartesianGrid
+                      vertical={false}
+                      stroke="rgba(255,255,255,0.08)"
                     />
-                    <span className="text-[10px] text-muted-foreground">
-                      {row.workoutDate.slice(5)}
-                    </span>
-                  </div>
-                ))}
-            </div>
+                    <XAxis
+                      dataKey="date"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: "#a1a1aa", fontSize: 11 }}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      width={32}
+                      tick={{ fill: "#a1a1aa", fontSize: 11 }}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                      contentStyle={{
+                        backgroundColor: "#17191e",
+                        borderColor: "rgba(255,255,255,0.12)",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                        color: "#f4f4f5",
+                      }}
+                      formatter={(value: number) => [
+                        `${value} min`,
+                        "Duration",
+                      ]}
+                    />
+                    <Bar
+                      dataKey="durationMinutes"
+                      fill="#b4f135"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={36}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div
+                className="flex h-64 items-center justify-center rounded-2xl border border-border bg-background px-6 text-center text-sm text-secondary-foreground"
+                role="img"
+                aria-label="No session duration entries yet"
+              >
+                Complete a session to plot duration across recent workouts
+              </div>
+            )}
           </div>
-          <div className="space-y-4">
+          <div className="space-y-3">
+            <p className="font-mono text-xs text-muted-foreground">Totals</p>
             <MiniStat icon={Layers3} label="Logged sets" value={`${volume}`} />
             <MiniStat
               icon={Timer}
               label="Training minutes"
-              value={`${progress.data?.totalMinutes ?? 0}`}
+              value={`${activeProgress?.totalMinutes ?? 0}m`}
             />
             <MiniStat
               icon={Flame}
               label="Active streak"
-              value={`${progress.data?.currentStreak ?? 0}d`}
+              value={`${activeProgress?.currentStreak ?? 0}d`}
             />
           </div>
         </div>
-        <div>
-          <p className="mb-3 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+
+        <div className="border-t border-border pt-6">
+          <p className="mb-3 font-mono text-xs text-muted-foreground">
             Exercise mix
           </p>
           <div className="space-y-3">
-            {(mix.data ?? []).slice(0, 5).map(item => (
-              <div
-                key={item.name}
-                className="relative"
-                onMouseEnter={() => setHovered(`mix-${item.name}`)}
-                onMouseLeave={() => setHovered(null)}
-                onFocus={() => setHovered(`mix-${item.name}`)}
-                onBlur={() => setHovered(null)}
-                tabIndex={0}
-              >
-                {hovered === `mix-${item.name}` && (
-                  <div
-                    id={`mix-tip-${item.name}`}
-                    role="tooltip"
-                    className="absolute right-0 bottom-full z-10 mb-2 rounded-lg border border-primary/30 bg-black/90 px-3 py-2 text-xs text-white shadow-xl"
-                  >
-                    {item.name}: {item.sets} logged sets
-                  </div>
-                )}
-                <div className="mb-1 flex justify-between text-xs">
-                  <span className="text-white">{item.name}</span>
-                  <span className="text-muted-foreground">
-                    {item.sets} sets
+            {mixRows.slice(0, 5).map(item => (
+              <div key={item.name} className="space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span className="font-medium text-foreground">
+                    {item.name}
+                  </span>
+                  <span className="font-mono text-secondary-foreground tabular-nums">
+                    {item.sets} logged sets
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-white/10">
+                <div className="h-2 rounded-full bg-secondary">
                   <div
                     className="h-2 rounded-full bg-primary"
                     style={{
@@ -977,8 +1406,8 @@ export function WorkoutVisuals({ days = 30 }: { days?: number }) {
                 </div>
               </div>
             ))}
-            {!mix.data?.length && (
-              <p className="text-sm text-muted-foreground">
+            {!mixRows.length && (
+              <p className="text-sm text-secondary-foreground">
                 Complete a workout to populate exercise mix.
               </p>
             )}
@@ -999,15 +1428,18 @@ function Metric({
   icon: typeof Clock3;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-      <Icon className="h-4 w-4 text-primary" />
-      <p className="mt-4 text-xs uppercase tracking-[0.14em] text-muted-foreground">
-        {label}
+    <div className="rounded-2xl border border-border bg-background p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+      </div>
+      <p className="mt-3 font-mono text-2xl font-semibold text-foreground tabular-nums">
+        {value}
       </p>
-      <p className="mt-1 text-2xl font-semibold text-white">{value}</p>
     </div>
   );
 }
+
 function MiniStat({
   label,
   value,
@@ -1018,15 +1450,18 @@ function MiniStat({
   icon: typeof Layers3;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-4">
-      <div className="flex items-center gap-3">
-        <Icon className="h-4 w-4 text-primary" />
-        <span className="text-sm text-muted-foreground">{label}</span>
+    <div className="flex items-center justify-between rounded-2xl border border-border bg-background p-4">
+      <div className="flex items-center gap-2.5">
+        <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+        <span className="text-sm text-secondary-foreground">{label}</span>
       </div>
-      <strong className="text-white">{value}</strong>
+      <strong className="font-mono font-semibold text-foreground tabular-nums">
+        {value}
+      </strong>
     </div>
   );
 }
+
 function ProfileInput({
   label,
   value,
@@ -1041,14 +1476,14 @@ function ProfileInput({
   disabled?: boolean;
 }) {
   return (
-    <label className="space-y-2 text-sm text-muted-foreground">
+    <label className="block space-y-1.5 text-xs font-medium text-secondary-foreground">
       <span>{label}</span>
       <Input
         value={value}
         type={type}
         disabled={disabled}
         onChange={event => onChange(event.target.value)}
-        className="border-white/10 bg-white/[0.04] text-white"
+        className="h-10 rounded-xl border-border bg-background text-foreground"
       />
     </label>
   );
@@ -1056,14 +1491,15 @@ function ProfileInput({
 
 function ProfileRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-3 last:border-0 last:pb-0">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-right text-sm font-medium capitalize text-white">
+    <div className="flex items-center justify-between gap-4 border-b border-border pb-2.5 last:border-0 last:pb-0">
+      <span className="text-sm text-secondary-foreground">{label}</span>
+      <span className="text-right text-sm font-medium text-foreground capitalize">
         {value}
       </span>
     </div>
   );
 }
+
 function SettingCard({
   icon: Icon,
   title,
@@ -1076,9 +1512,11 @@ function SettingCard({
   return (
     <Surface>
       <CardContent className="p-6">
-        <Icon className="h-5 w-5 text-primary" />
-        <h2 className="mt-5 font-semibold text-white">{title}</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{detail}</p>
+        <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+        <h2 className="mt-4 font-semibold text-foreground">{title}</h2>
+        <p className="mt-1.5 text-sm leading-6 text-secondary-foreground">
+          {detail}
+        </p>
       </CardContent>
     </Surface>
   );

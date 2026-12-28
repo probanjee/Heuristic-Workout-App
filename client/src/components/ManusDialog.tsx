@@ -51,36 +51,27 @@ export function FitnessDialog({
       open={onOpenChange ? open : internalOpen}
       onOpenChange={handleOpenChange}
     >
-      <DialogContent className="py-5 bg-[#f8f8f7] rounded-[20px] w-[400px] shadow-[0px_4px_11px_0px_rgba(0,0,0,0.08)] border border-[rgba(0,0,0,0.08)] backdrop-blur-2xl p-0 gap-0 text-center">
-        <div className="flex flex-col items-center gap-2 p-5 pt-12">
+      <DialogContent className="w-[400px] gap-0 rounded-[22px] border border-border bg-card p-0 text-center">
+        <div className="flex flex-col items-center gap-2 p-6 pt-10">
           {logo ? (
-            <div className="w-16 h-16 bg-white rounded-xl border border-[rgba(0,0,0,0.08)] flex items-center justify-center">
-              <img
-                src={logo}
-                alt="Dialog graphic"
-                className="w-10 h-10 rounded-md"
-              />
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-border bg-background">
+              <img src={logo} alt="" className="h-9 w-9 rounded-md" />
             </div>
           ) : null}
 
-          {/* Title and subtitle */}
           {title ? (
-            <DialogTitle className="text-xl font-semibold text-[#34322d] leading-[26px] tracking-[-0.44px]">
+            <DialogTitle className="text-xl font-semibold text-foreground">
               {title}
             </DialogTitle>
           ) : null}
-          <DialogDescription className="text-sm text-[#858481] leading-5 tracking-[-0.154px]">
-            Please log in to continue
+          <DialogDescription className="text-sm text-secondary-foreground">
+            Sign in to continue
           </DialogDescription>
         </div>
 
-        <DialogFooter className="px-5 py-5">
-          {/* Login button */}
-          <Button
-            onClick={onLogin}
-            className="w-full h-10 bg-[#1a1a19] hover:bg-[#1a1a19]/90 text-white rounded-[10px] text-sm font-medium leading-5 tracking-[-0.154px]"
-          >
-            Log in
+        <DialogFooter className="p-6 pt-2">
+          <Button onClick={onLogin} size="lg" className="w-full rounded-full">
+            Sign in
           </Button>
         </DialogFooter>
       </DialogContent>

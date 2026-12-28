@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Construction, Sparkles } from "lucide-react";
+import { ArrowLeft, Compass } from "lucide-react";
 import { useLocation, useRoute } from "wouter";
 
 const labels: Record<string, string> = {
@@ -18,37 +18,31 @@ export default function FeaturePlaceholder() {
   const [, params] = useRoute("/:feature");
   const [, setLocation] = useLocation();
   const key = params?.feature || "module";
-  const label = labels[key] || "Platform module";
+  const label = labels[key] || "Module";
 
   return (
-    <div className="mx-auto flex min-h-[65vh] max-w-2xl items-center justify-center px-4 py-12">
-      <div className="w-full rounded-2xl border border-white/10 bg-card/70 p-8 text-center shadow-2xl shadow-black/20 sm:p-12">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-          <Construction className="h-6 w-6" />
+    <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center px-4 py-12">
+      <div className="w-full rounded-[22px] border border-border bg-card p-8 text-center shadow-[0_1px_2px_rgba(17,17,19,0.04)]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground">
+          <Compass className="h-5 w-5" strokeWidth={1.5} />
         </div>
-        <p className="mt-6 text-xs font-semibold uppercase tracking-[0.22em] text-primary">
-          Sprint 1 foundation
+        <p className="mt-5 font-mono text-xs text-muted-foreground">
+          Reserved route
         </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
           {label}
         </h1>
-        <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-          This route is reserved in the product shell. Its server-backed
-          experience will be added in the next verified increment without moving
-          recommendation logic into the client.
+        <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-secondary-foreground">
+          This section is scheduled for an upcoming server-backed increment.
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
+        <div className="mt-6 flex justify-center">
           <Button
             onClick={() => setLocation("/")}
-            className="gap-2 bg-primary text-primary-foreground"
+            size="lg"
+            className="gap-2 rounded-full"
           >
-            <ArrowLeft className="h-4 w-4" /> Back to dashboard
-          </Button>
-          <Button
-            variant="outline"
-            className="gap-2 border-white/15 bg-white/5 text-white hover:bg-white/10"
-          >
-            <Sparkles className="h-4 w-4 text-primary" /> Planned module
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} /> Back to
+            dashboard
           </Button>
         </div>
       </div>

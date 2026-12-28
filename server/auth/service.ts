@@ -6,6 +6,7 @@ import {
   createLocalUser,
   getLatestActiveChallenge,
   getUserByEmail,
+  getUserById,
   getUserByPhone,
   incrementAuthChallengeAttempts,
   invalidateAuthChallenge,
@@ -14,12 +15,36 @@ import {
   updateUserPassword,
   upsertUserProfile,
 } from "../db";
-import { getEmailProvider, getOtpProvider } from "./providers";
+import {
+  buildOtpEmailHtml,
+  getEmailProvider,
+  getOtpProvider,
+  sendWelcomeConfirmationEmail,
+} from "./providers";
 
 const scrypt = promisify(crypto.scrypt);
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_WINDOW_MS = 60 * 1000;
 const MAX_CHALLENGE_ATTEMPTS = 5;
+
+export const PASSWORD_POLICY_MESSAGE =
+  "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.";
+
+export function isStrongPassword(password: string) {
+  return (
+    password.length >= 8 &&
+    /[A-Z]/.test(password) &&
+    /[a-z]/.test(password) &&
+    /\d/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  );
+}
+
+export function assertStrongPassword(password: string) {
+  if (!isStrongPassword(password)) {
+    throw new Error(PASSWORD_POLICY_MESSAGE);
+  }
+}
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -76,37 +101,53 @@ export async function signUpWithEmail(input: {
   email: string;
   password: string;
   fullName: string;
-  phone: string;
-  birthDate: string;
-  deliveryMethod: "email" | "phone";
+  phone?: string;
+  birthDate?: string;
+  deliveryMethod?: "email" | "phone";
 }) {
   const normalizedEmail = normalizeEmail(input.email);
-  const normalizedPhone = normalizePhone(input.phone);
-  assertValidPhone(normalizedPhone);
-  if (input.password.length < 8)
-    throw new Error("Password must be at least 8 characters");
-  if (await getUserByEmail(normalizedEmail))
+  const normalizedPhone = input.phone ? normalizePhone(input.phone) : undefined;
+  if (normalizedPhone) {
+    assertValidPhone(normalizedPhone);
+  }
+  assertStrongPassword(input.password);
+  if (await getUserByEmail(normalizedEmail)) {
     throw new Error("An account with this email already exists");
-  if (await getUserByPhone(normalizedPhone))
+  }
+  if (normalizedPhone && (await getUserByPhone(normalizedPhone))) {
     throw new Error("An account with this phone number already exists");
-  const birthDate = new Date(input.birthDate);
-  if (Number.isNaN(birthDate.getTime()) || birthDate >= new Date())
-    throw new Error("Birthdate must be a valid date in the past");
+  }
+
+  let parsedBirthDate: Date | null = null;
+  if (input.birthDate) {
+    const candidate = new Date(input.birthDate);
+    if (Number.isNaN(candidate.getTime()) || candidate >= new Date()) {
+      throw new Error("Birthdate must be a valid date in the past");
+    }
+    parsedBirthDate = candidate;
+  }
+
   const user = await createLocalUser({
     name: input.fullName.trim(),
     email: normalizedEmail,
-    phoneNumber: normalizedPhone,
+    phoneNumber: normalizedPhone ?? null,
     passwordHash: await hashPassword(input.password),
     loginMethod: "email",
+    emailVerifiedAt: null,
   });
+
   await upsertUserProfile(user.id, {
     onboardingStep: 0,
     onboardingCompleted: 0,
-    birthDate,
+    birthDate: parsedBirthDate,
   });
-  if (input.deliveryMethod === "email")
+
+  if (input.deliveryMethod === "phone" && normalizedPhone) {
+    await requestPhoneOtp(normalizedPhone);
+  } else {
     await requestEmailVerification(normalizedEmail, user.id);
-  else await requestPhoneOtp(normalizedPhone);
+  }
+
   return user;
 }
 
@@ -119,6 +160,22 @@ export async function signInWithEmail(email: string, password: string) {
     throw new Error("Invalid email or password");
   }
   return user;
+}
+
+export async function changeUserPassword(
+  userId: number,
+  currentPassword: string,
+  newPassword: string
+) {
+  assertStrongPassword(newPassword);
+  const user = await getUserById(userId);
+  if (!user) throw new Error("Account not found");
+  if (user.passwordHash) {
+    const valid = await verifyPassword(currentPassword, user.passwordHash);
+    if (!valid) throw new Error("Current password is incorrect");
+  }
+  await updateUserPassword(userId, await hashPassword(newPassword));
+  return { success: true } as const;
 }
 
 export async function requestEmailVerification(email: string, userId?: number) {
@@ -135,8 +192,8 @@ export async function requestEmailVerification(email: string, userId?: number) {
   });
   await getEmailProvider().send({
     to: normalizedEmail,
-    subject: "Verify your Adaptive Fitness account",
-    html: `<p>Your verification code is <strong>${code}</strong>. It expires in 10 minutes.</p>`,
+    subject: "Verify your Heuristic account",
+    html: buildOtpEmailHtml(code, "verification"),
   });
 }
 
@@ -156,7 +213,22 @@ export async function verifyEmailCode(email: string, code: string) {
   const user = await getUserByEmail(normalizedEmail);
   if (!user) throw new Error("Email account not found");
   await markUserEmailVerified(user.id);
-  return getUserByEmail(normalizedEmail);
+  const verifiedUser = await getUserByEmail(normalizedEmail);
+  if (verifiedUser?.email) {
+    try {
+      await sendWelcomeConfirmationEmail(
+        verifiedUser.email,
+        verifiedUser.name || "Athlete",
+        "email"
+      );
+    } catch (mailError) {
+      console.warn(
+        "[Auth Email] Account confirmation email failed:",
+        mailError instanceof Error ? mailError.message : "unknown error"
+      );
+    }
+  }
+  return verifiedUser;
 }
 
 export async function requestPhoneOtp(phone: string) {
@@ -212,8 +284,8 @@ export async function requestPasswordReset(email: string) {
   });
   await getEmailProvider().send({
     to: normalizedEmail,
-    subject: "Reset your Adaptive Fitness password",
-    html: `<p>Your password reset code is <strong>${code}</strong>. It expires in 10 minutes.</p>`,
+    subject: "Reset your Heuristic password",
+    html: buildOtpEmailHtml(code, "password_reset"),
   });
 }
 
@@ -222,8 +294,7 @@ export async function resetPassword(
   code: string,
   password: string
 ) {
-  if (password.length < 8)
-    throw new Error("Password must be at least 8 characters");
+  assertStrongPassword(password);
   const normalizedEmail = normalizeEmail(email);
   const challenge = await getLatestActiveChallenge(
     normalizedEmail,

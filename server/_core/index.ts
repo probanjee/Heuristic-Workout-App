@@ -1,5 +1,9 @@
 import "dotenv/config";
-import express, { type Request, type Response, type NextFunction } from "express";
+import express, {
+  type Request,
+  type Response,
+  type NextFunction,
+} from "express";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
@@ -11,6 +15,9 @@ import { serveStatic, setupVite } from "./vite";
 import { applySecurityHeaders } from "../security";
 import { handleReminderCallback } from "../scheduled/reminders";
 import { handleStreakAlertCallback } from "../scheduled/streaks";
+import { getDatabaseProviderInfo, pingDatabase } from "../db";
+import { hasConfiguredLlmProvider } from "./llm";
+import { ENV } from "./env";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -43,6 +50,36 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "1mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+  app.get("/api/health", async (_request: Request, response: Response) => {
+    const dbInfo = getDatabaseProviderInfo();
+    const connected = dbInfo.configured ? await pingDatabase() : false;
+    response.json({
+      ok: true,
+      database: {
+        ...dbInfo,
+        connected,
+      },
+      storage: ENV.blobReadWriteToken ? "vercel-blob" : "inline-fallback",
+      auth: {
+        mode: "postgres-jwt",
+        email: true,
+        phoneOtp:
+          ENV.authMode === "production" && ENV.authOtpMode === "production"
+            ? Boolean(
+                ENV.twilioAccountSid &&
+                  ENV.twilioAuthToken &&
+                  ENV.twilioPhoneNumber
+              )
+            : true,
+        google: Boolean(ENV.googleClientId && ENV.googleClientSecret),
+        apple: Boolean(ENV.appleClientId),
+        emailSmtp: Boolean(ENV.smtpHost && ENV.smtpUser && ENV.smtpPass),
+      },
+      llm: {
+        configured: hasConfiguredLlmProvider(),
+      },
+    });
+  });
   // Heartbeat callback boundary: intentionally disabled until deployment and activation approval.
   app.post("/api/scheduled/reminders", handleReminderCallback);
   app.post("/api/scheduled/streak-alerts", handleStreakAlertCallback);

@@ -24,7 +24,7 @@ describe("workout execution experience contract", () => {
   });
 
   it("uses practical session language instead of internal engine terminology", () => {
-    expect(source).toContain("TODAY’S SESSION");
+    expect(source).toContain("Today’s session");
     expect(source).toContain("Start the session to begin the timer");
     expect(source).not.toContain("TODAY’S ADAPTIVE SESSION");
     expect(source).not.toContain("the engine can choose exercises");

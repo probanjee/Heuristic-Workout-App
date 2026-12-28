@@ -1,43 +1,186 @@
-import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
+import { Label } from "@/components/ui/label";
+import { usePreviewMode } from "@/contexts/PreviewContext";
+import {
+  getPasswordCriteria,
   isValidEmail,
   isValidInternationalPhone,
   isValidOtp,
   isValidPassword,
+  PASSWORD_POLICY_MESSAGE,
 } from "@/lib/authValidation";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { trpc } from "@/lib/trpc";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  CalendarDays,
+  AlertCircle,
+  Check,
   Eye,
   EyeOff,
-  LockKeyhole,
-  Mail,
-  MessageSquareText,
-  ShieldCheck,
-  Smartphone,
+  Pause,
+  Play,
+  RotateCcw,
 } from "lucide-react";
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type AuthMode = "email" | "phone";
 
-export default function AuthEntry() {
+const OAUTH_ERROR_LABELS: Record<string, string> = {
+  google_not_configured:
+    "Google Sign-In needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set on the server.",
+  google_state_mismatch: "Google sign-in session expired. Try again.",
+  database_unavailable:
+    "Database connection failed during sign-in. Verify DATABASE_URL is reachable.",
+};
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+      />
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+    </svg>
+  );
+}
+
+type AuthEntryProps = {
+  variant?: "page" | "modal";
+  onSuccess?: () => void;
+  onDismiss?: () => void;
+  onBrowseExercises?: () => void;
+};
+
+export default function AuthEntry({
+  variant = "page",
+  onSuccess,
+  onDismiss,
+  onBrowseExercises,
+}: AuthEntryProps = {}) {
   const reduceMotion = useReducedMotion();
+  const { enterPreview } = usePreviewMode();
+  const utils = trpc.useUtils();
   const [mode, setMode] = useState<AuthMode>("email");
   const [isSignup, setIsSignup] = useState(false);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
+  const [resetRequested, setResetRequested] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [emailVerifyPending, setEmailVerifyPending] = useState(false);
+  const [emailCode, setEmailCode] = useState("");
+  const [emailResendSeconds, setEmailResendSeconds] = useState(0);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpRequested, setOtpRequested] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [phoneResendSeconds, setPhoneResendSeconds] = useState(0);
   const [phoneRetryReady, setPhoneRetryReady] = useState(false);
+  const [dbOfflineReason, setDbOfflineReason] = useState<string | null>(null);
+  const [googleReady, setGoogleReady] = useState(false);
+
+  const emailSignUp = trpc.auth.email.signUp.useMutation();
+  const emailSignIn = trpc.auth.email.signIn.useMutation();
+  const emailVerify = trpc.auth.email.verify.useMutation();
+  const emailResendVerification = (
+    trpc.auth.email as any
+  ).resendVerification?.useMutation?.() ?? {
+    mutateAsync: async () => {},
+    isPending: false,
+  };
+  const passwordResetRequest = (
+    trpc.auth.email as any
+  ).requestPasswordReset?.useMutation?.() ?? {
+    mutateAsync: async () => {},
+    isPending: false,
+  };
+  const passwordResetConfirm = (
+    trpc.auth.email as any
+  ).resetPassword?.useMutation?.() ?? {
+    mutateAsync: async () => {},
+    isPending: false,
+  };
+  const phoneRequestOtp = trpc.auth.phone.requestOtp.useMutation();
+  const phoneVerifyOtp = trpc.auth.phone.verifyOtp.useMutation();
+
+  const isSubmitting =
+    emailSignUp.isPending ||
+    emailSignIn.isPending ||
+    emailVerify.isPending ||
+    emailResendVerification.isPending ||
+    passwordResetRequest.isPending ||
+    passwordResetConfirm.isPending ||
+    phoneRequestOtp.isPending ||
+    phoneVerifyOtp.isPending;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get("auth_error");
+    if (authError && OAUTH_ERROR_LABELS[authError]) {
+      toast.error(OAUTH_ERROR_LABELS[authError]);
+      params.delete("auth_error");
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        nextSearch
+          ? `${window.location.pathname}?${nextSearch}`
+          : window.location.pathname
+      );
+    }
+
+    if (typeof window.fetch !== "function") return;
+    let active = true;
+    window
+      .fetch("/api/health", { credentials: "same-origin" })
+      .then(res => (res.ok ? res.json() : null))
+      .then(payload => {
+        if (!active || !payload) return;
+        if (payload.auth) {
+          setGoogleReady(Boolean(payload.auth.google));
+        }
+        if (payload.database) {
+          if (!payload.database.configured) {
+            setDbOfflineReason(
+              "PostgreSQL DATABASE_URL is not configured yet. Add a Neon Postgres URL in your environment to persist real accounts, or explore the interactive preview."
+            );
+          } else if (payload.database.connected === false) {
+            setDbOfflineReason(
+              "Database host is unreachable. Update DATABASE_URL to your Neon PostgreSQL connection string and run migrations, or test the interactive preview right now."
+            );
+          } else {
+            setDbOfflineReason(null);
+          }
+        }
+      })
+      .catch(() => {
+        // Ignore offline health errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (phoneResendSeconds <= 0) return;
@@ -46,6 +189,22 @@ export default function AuthEntry() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [phoneResendSeconds]);
+
+  useEffect(() => {
+    if (emailResendSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setEmailResendSeconds(seconds => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [emailResendSeconds]);
+
+  const startGoogleLogin = () => {
+    if (!googleReady) {
+      toast.info(OAUTH_ERROR_LABELS.google_not_configured);
+      return;
+    }
+    window.location.href = "/api/auth/google";
+  };
 
   const submitEmail = async (event: FormEvent) => {
     event.preventDefault();
@@ -57,56 +216,118 @@ export default function AuthEntry() {
       toast.error("Enter a valid email address.");
       return;
     }
-    if (!isValidPassword(password)) {
-      toast.error("Password must be at least 8 characters.");
+    if (isSignup ? !isValidPassword(password) : password.length === 0) {
+      toast.error(isSignup ? PASSWORD_POLICY_MESSAGE : "Enter your password.");
       return;
     }
-    setIsSubmitting(true);
+
     try {
       if (isSignup) {
-        const { data, error } = await supabase.auth.signUp({
+        const result = await emailSignUp.mutateAsync({
+          fullName: fullName.trim(),
           email: email.trim().toLowerCase(),
           password,
-          options: {
-            data: { full_name: fullName.trim() },
-          },
         });
-        if (error) {
-          console.error("Supabase signUp error:", error);
-          throw error;
-        }
-        console.log("Supabase signUp response:", { data });
-        if (data.session) {
-          toast.success("Account created and signed in successfully!");
-        } else if (
-          data.user &&
-          (!data.user.identities || data.user.identities.length === 0)
-        ) {
-          toast.error(
-            "An account with this email already exists. Please sign in."
-          );
+        if (result.signedIn) {
+          await utils.auth.me.invalidate();
+          toast.success("Account created and signed in.");
+          onSuccess?.();
         } else {
+          setEmailVerifyPending(true);
+          setEmailResendSeconds(60);
           toast.success(
-            "Account created! Please check your email for a verification link."
+            "Verification OTP sent to your email. Enter the 6-digit code to finish."
           );
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
+        await emailSignIn.mutateAsync({
           email: email.trim().toLowerCase(),
           password,
         });
-        if (error) {
-          console.error("Supabase signInWithPassword error:", error);
-          throw error;
-        }
-        console.log("Supabase signInWithPassword success:", data);
-        toast.success("Signed in successfully.");
+        await utils.auth.me.invalidate();
+        toast.success("Signed in.");
+        onSuccess?.();
       }
     } catch (error: any) {
-      const msg = error?.message ?? "Authentication failed. Try again.";
-      toast.error(msg);
-    } finally {
-      setIsSubmitting(false);
+      toast.error(error?.message ?? "Authentication failed. Try again.");
+    }
+  };
+
+  const resendEmailOtp = async () => {
+    if (!isValidEmail(email)) {
+      toast.error("Enter a valid email address.");
+      return;
+    }
+    try {
+      await emailResendVerification.mutateAsync({
+        email: email.trim().toLowerCase(),
+      });
+      setEmailResendSeconds(60);
+      toast.success("A new 6-digit verification code was sent to your email.");
+    } catch (error: any) {
+      toast.error(error?.message ?? "Could not resend verification code.");
+    }
+  };
+
+  const verifyEmail = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!isValidOtp(emailCode)) {
+      toast.error("Enter the 6-digit verification code.");
+      return;
+    }
+    try {
+      await emailVerify.mutateAsync({
+        email: email.trim().toLowerCase(),
+        code: emailCode,
+      });
+      await utils.auth.me.invalidate();
+      toast.success("Email verified! A confirmation email has been sent.");
+      onSuccess?.();
+    } catch (error: any) {
+      toast.error(error?.message ?? "Verification failed. Try again.");
+    }
+  };
+
+  const submitResetRequest = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!isValidEmail(email)) {
+      toast.error("Enter a valid email address.");
+      return;
+    }
+    try {
+      await passwordResetRequest.mutateAsync({
+        email: email.trim().toLowerCase(),
+      });
+      setResetRequested(true);
+      toast.success("If the email exists, a 6-digit reset code was sent.");
+    } catch (error: any) {
+      toast.error(error?.message ?? "Could not send reset code.");
+    }
+  };
+
+  const submitResetConfirm = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!isValidOtp(resetCode)) {
+      toast.error("Enter the 6-digit reset code.");
+      return;
+    }
+    if (!isValidPassword(resetNewPassword)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
+      return;
+    }
+    try {
+      await passwordResetConfirm.mutateAsync({
+        email: email.trim().toLowerCase(),
+        code: resetCode,
+        password: resetNewPassword,
+      });
+      setIsForgotPassword(false);
+      setResetRequested(false);
+      setResetCode("");
+      setResetNewPassword("");
+      toast.success("Password updated. Sign in with your new password.");
+    } catch (error: any) {
+      toast.error(error?.message ?? "Password reset failed. Try again.");
     }
   };
 
@@ -118,24 +339,15 @@ export default function AuthEntry() {
       );
       return;
     }
-    setIsSubmitting(true);
     try {
-      const { error } = await supabase.auth.signInWithOtp({ phone });
-      if (error) {
-        console.error("Supabase signInWithOtp error:", error);
-        throw error;
-      }
+      await phoneRequestOtp.mutateAsync({ phone: phone.trim() });
       setOtpRequested(true);
       setPhoneResendSeconds(60);
       setPhoneRetryReady(false);
       toast.success("Verification code sent to your phone.");
     } catch (error: any) {
       setPhoneRetryReady(true);
-      toast.error(
-        error?.message ?? "We could not send the code. Try again."
-      );
-    } finally {
-      setIsSubmitting(false);
+      toast.error(error?.message ?? "We could not send the code. Try again.");
     }
   };
 
@@ -145,252 +357,501 @@ export default function AuthEntry() {
       toast.error("Enter the 6-digit verification code.");
       return;
     }
-    setIsSubmitting(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        phone,
-        token: otp,
-        type: "sms",
+      await phoneVerifyOtp.mutateAsync({
+        phone: phone.trim(),
+        code: otp,
       });
-      if (error) {
-        console.error("Supabase verifyOtp error:", error);
-        throw error;
-      }
-      toast.success("Phone verified. Welcome to Adaptive Fitness.");
+      await utils.auth.me.invalidate();
+      toast.success("Phone verified.");
+      onSuccess?.();
     } catch (error: any) {
       toast.error(error?.message ?? "Verification failed. Try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const signInWithGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/`,
-      },
-    });
-    if (error) {
-      console.error("Supabase Google OAuth error:", error);
-      toast.error(error.message ?? "Google sign-in failed.");
     }
   };
 
   const switchMode = (nextSignup: boolean) => {
     setIsSignup(nextSignup);
+    setIsForgotPassword(false);
+    setResetRequested(false);
     setMode("email");
+    setEmailVerifyPending(false);
+    setEmailCode("");
+    setEmailResendSeconds(0);
     setOtpRequested(false);
     setOtp("");
     setPhoneResendSeconds(0);
     setPhoneRetryReady(false);
   };
 
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoPaused, setVideoPaused] = useState(false);
+
+  const toggleShowcaseVideo = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play();
+      setVideoPaused(false);
+    } else {
+      el.pause();
+      setVideoPaused(true);
+    }
+  };
+
+  const replayShowcaseVideo = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.currentTime = 0;
+    void el.play();
+    setVideoPaused(false);
+  };
+
   return (
-    <div className="auth-scene relative min-h-screen overflow-hidden bg-background px-4 py-8 text-foreground sm:px-6 lg:py-10">
-      <div
-        className="auth-orbit pointer-events-none fixed inset-0 overflow-hidden"
-        aria-hidden="true"
+    <div
+      className={
+        variant === "modal"
+          ? "w-full text-[#f4f4f5]"
+          : "auth-scene grid min-h-screen w-full grid-cols-1 bg-[#0b0c0e] text-[#f4f4f5] lg:grid-cols-[1.22fr_0.78fr]"
+      }
+    >
+      {variant !== "modal" ? (
+        <section
+          aria-label="Heuristic training showcase"
+          className="relative flex flex-col justify-center overflow-hidden border-b border-white/[0.08] bg-[#0b0c0e] px-5 py-8 text-[#f4f4f5] sm:px-8 sm:py-10 lg:border-r lg:border-b-0 lg:px-10 lg:py-12 xl:px-14"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_22%_18%,rgba(180,241,53,0.08),transparent_48%),linear-gradient(180deg,#0b0c0e_0%,#111215_100%)]"
+          />
+
+          <motion.div
+            className="relative z-10 mx-auto w-full max-w-2xl space-y-6"
+            initial={reduceMotion ? undefined : { opacity: 0, y: 10 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="max-w-xl space-y-3.5">
+              <h1 className="font-display text-4xl leading-[0.98] font-bold tracking-[-0.01em] uppercase text-white sm:text-5xl">
+                Train with deliberate progression on every set
+              </h1>
+              <p className="max-w-lg text-sm leading-5 text-[#a1a1aa] sm:text-base sm:leading-6">
+                Strength and core sessions adapted to your sleep, recovery
+                score, and available gear—backed by interval timers, rapid set
+                logging, and offline basement sync.
+              </p>
+            </div>
+
+            <div className="group relative aspect-video w-full overflow-hidden rounded-[22px] border border-white/12 bg-[#0b0c0e] shadow-[0_24px_60px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <video
+                ref={videoRef}
+                src="/videos/heuristic-showcase.mp4"
+                poster="/images/showcase-poster.jpg"
+                autoPlay={!reduceMotion}
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label="Heuristic intense strength training showcase and brand reveal"
+                className="h-full w-full object-cover"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-[22px] ring-1 ring-inset ring-[#b4f135]/15"
+              />
+              <div className="absolute right-3 bottom-3 flex items-center gap-1.5 opacity-80 transition-opacity group-hover:opacity-100">
+                <button
+                  type="button"
+                  onClick={replayShowcaseVideo}
+                  aria-label="Replay showcase video"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#0b0c0e]/75 text-[#f4f4f5] backdrop-blur-md transition-colors hover:border-[#b4f135]/60 hover:text-[#b4f135]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleShowcaseVideo}
+                  aria-label={
+                    videoPaused ? "Play showcase video" : "Pause showcase video"
+                  }
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#0b0c0e]/75 text-[#f4f4f5] backdrop-blur-md transition-colors hover:border-[#b4f135]/60 hover:text-[#b4f135]"
+                >
+                  {videoPaused ? (
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Pause className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </section>
+      ) : null}
+
+      {/* Right / Bottom Auth Form Surface */}
+      <section
+        className={
+          variant === "modal"
+            ? "w-full"
+            : "flex items-center justify-center bg-[#111215] px-4 py-8 sm:px-6 lg:px-10"
+        }
       >
         <motion.div
-          className="auth-orb auth-orb-lime absolute -left-24 top-12 h-80 w-80 rounded-full bg-primary/20 blur-3xl"
-          animate={reduceMotion ? undefined : { x: [0, 30, 0], y: [0, 20, 0] }}
-          transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          className="auth-orb auth-orb-cyan absolute -right-20 bottom-10 h-96 w-96 rounded-full bg-cyan-300/12 blur-3xl"
-          animate={
-            reduceMotion ? undefined : { x: [0, -25, 0], y: [0, -15, 0] }
+          className={
+            variant === "modal"
+              ? "w-full"
+              : "w-full max-w-[400px] rounded-[22px] border border-white/[0.08] bg-[#17191e] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:p-7"
           }
-          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
-        />
-      </div>
-
-      <div className="relative mx-auto grid min-h-[calc(100vh-5rem)] w-full max-w-5xl items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]">
-        <motion.div
-          className="hidden space-y-6 lg:block"
-          initial={reduceMotion ? undefined : { opacity: 0, x: -24 }}
-          animate={reduceMotion ? undefined : { opacity: 1, x: 0 }}
-          transition={{ duration: 0.55, ease: [0.23, 1, 0.32, 1] }}
+          initial={reduceMotion ? undefined : { opacity: 0, y: 8 }}
+          animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.24em] text-primary">
-            <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_16px_var(--primary)]" />
-            Your training starts here
-          </div>
-          <h1 className="max-w-md text-5xl font-semibold tracking-tight text-white">
-            Train with a plan that learns from you.
-          </h1>
-          <p className="max-w-md text-base leading-7 text-muted-foreground">
-            Create your account, choose how to verify it, and get a plan built
-            around the way you actually train.
-          </p>
-          <div className="grid max-w-md gap-3 sm:grid-cols-3">
-            <TrustItem
-              icon={ShieldCheck}
-              label="Secure"
-              detail="Protected access"
-            />
-            <TrustItem
-              icon={LockKeyhole}
-              label="Private"
-              detail="Your data stays yours"
-            />
-            <TrustItem
-              icon={MessageSquareText}
-              label="Guided"
-              detail="Human-readable logic"
-            />
-          </div>
-        </motion.div>
+          {dbOfflineReason ? (
+            <div
+              role="alert"
+              className="mb-5 flex gap-2.5 rounded-xl border border-amber-500/30 bg-amber-950/50 p-3.5 text-xs leading-5 text-amber-200"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
+                strokeWidth={1.75}
+              />
+              <span>{dbOfflineReason}</span>
+            </div>
+          ) : null}
 
-        <motion.div
-          className="auth-glass-card mx-auto w-full max-w-md rounded-[28px] border border-white/[0.22] p-5 shadow-[0_28px_100px_rgba(0,0,0,0.48)] backdrop-blur-2xl sm:p-8"
-          initial={
-            reduceMotion ? undefined : { opacity: 0, y: 24, scale: 0.98 }
-          }
-          animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.55, delay: 0.08, ease: [0.23, 1, 0.32, 1] }}
-        >
-          <div className="mb-7 space-y-2">
+          <div className="mb-5 space-y-1.5">
             {isSignup ? (
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-                Start your baseline
-              </p>
+              <p className="text-xs font-medium text-[#b4f135]">New athlete</p>
             ) : null}
-            <h2 className="text-3xl font-semibold tracking-tight text-white">
-              {isSignup ? "Create your account" : "Sign in to your workspace"}
+            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[#f4f4f5]">
+              {isForgotPassword
+                ? "Reset your password"
+                : isSignup
+                  ? "Create your account"
+                  : "Sign in to your workspace"}
             </h2>
-            <p className="text-sm leading-6 text-muted-foreground">
-              {isSignup
-                ? "Add your details and we'll get you started."
-                : "Continue with Google, email, or a phone verification code."}
+            <p className="text-sm leading-5 text-[#a1a1aa]">
+              {isForgotPassword
+                ? "Request a 6-digit password reset code by email"
+                : isSignup
+                  ? "Start with Google or verify your email with a 6-digit OTP"
+                  : variant === "modal"
+                    ? "Sign in with Google or your email"
+                    : "Sign in with Google, email, or a phone verification code"}
             </p>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={signInWithGoogle}
-            className="h-11 w-full border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
-          >
-            <GoogleMark /> Continue with Google
-          </Button>
-
-          <div className="my-6 flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-            <span className="h-px flex-1 bg-white/10" /> or use another method{" "}
-            <span className="h-px flex-1 bg-white/10" />
-          </div>
-
-          <div className="mb-5 grid grid-cols-2 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-            {(["email", "phone"] as const).map(item => (
+          {!isForgotPassword ? (
+            <div className="mb-5 space-y-3">
               <button
-                key={item}
                 type="button"
-                onClick={() => setMode(item)}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${mode === item ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-white"}`}
+                aria-label="Continue with Google"
+                onClick={startGoogleLogin}
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#1f2229] px-3 text-sm font-medium text-[#f4f4f5] transition-colors hover:bg-[#272b34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]/40"
               >
-                {item === "email" ? "Email" : "Phone + OTP"}
+                <GoogleMark />
+                <span>Continue with Google</span>
               </button>
-            ))}
-          </div>
+              <div className="relative flex items-center py-0.5">
+                <div className="w-full border-t border-white/[0.08]" />
+                <span className="shrink-0 bg-[#17191e] px-2.5 text-xs text-[#a1a1aa]">
+                  or
+                </span>
+                <div className="w-full border-t border-white/[0.08]" />
+              </div>
+            </div>
+          ) : null}
+
+          {!isForgotPassword && variant !== "modal" ? (
+            <div className="mb-5 grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-[#111215] p-1">
+              {(["email", "phone"] as const).map(item => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setMode(item)}
+                  className={`h-8 rounded-full px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#b4f135]/40 ${
+                    mode === item
+                      ? "bg-[#23262e] text-[#f4f4f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
+                      : "text-[#a1a1aa] hover:text-[#f4f4f5]"
+                  }`}
+                >
+                  {item === "email" ? "Email" : "Phone + OTP"}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <AnimatePresence mode="wait" initial={false}>
-            {mode === "email" ? (
-              <motion.form
-                key="email"
-                onSubmit={submitEmail}
+            {isForgotPassword ? (
+              <motion.div
+                key="forgot"
                 className="space-y-4"
-                initial={reduceMotion ? undefined : { opacity: 0, x: 10 }}
-                animate={reduceMotion ? undefined : { opacity: 1, x: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, x: -10 }}
-                transition={{ duration: 0.2 }}
+                initial={reduceMotion ? undefined : { opacity: 0, y: 6 }}
+                animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                {isSignup ? (
-                  <Field label="Full name" htmlFor="auth-full-name">
+                <form onSubmit={submitResetRequest} className="space-y-4">
+                  <Field label="Email address" htmlFor="auth-reset-email">
                     <Input
-                      id="auth-full-name"
-                      autoComplete="name"
-                      value={fullName}
-                      onChange={event => setFullName(event.target.value)}
-                      placeholder="Your full name"
-                      className="auth-input"
+                      id="auth-reset-email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={event => setEmail(event.target.value)}
+                      placeholder="you@example.com"
+                      className="auth-input h-10 rounded-xl"
                     />
                   </Field>
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    size="lg"
+                    className="h-11 w-full rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] hover:bg-[#c6f754]"
+                  >
+                    {resetRequested ? "Resend reset code" : "Send reset code"}
+                  </Button>
+                </form>
+
+                {resetRequested ? (
+                  <form
+                    onSubmit={submitResetConfirm}
+                    className="space-y-4 border-t border-white/[0.08] pt-4"
+                  >
+                    <Field label="6-digit reset code" htmlFor="auth-reset-code">
+                      <Input
+                        id="auth-reset-code"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={resetCode}
+                        onChange={event =>
+                          setResetCode(
+                            event.target.value.replace(/\D/g, "").slice(0, 6)
+                          )
+                        }
+                        placeholder="000000"
+                        className="auth-input h-10 rounded-xl font-mono tracking-widest"
+                      />
+                    </Field>
+                    <Field
+                      label="New password"
+                      htmlFor="auth-reset-new-password"
+                    >
+                      <Input
+                        id="auth-reset-new-password"
+                        type="password"
+                        autoComplete="new-password"
+                        value={resetNewPassword}
+                        onChange={event =>
+                          setResetNewPassword(event.target.value)
+                        }
+                        placeholder="8+ chars, A-Z, a-z, 0-9, symbol"
+                        className="auth-input h-10 rounded-xl"
+                      />
+                      <PasswordChecklist password={resetNewPassword} />
+                    </Field>
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      variant="ink"
+                      size="lg"
+                      className="w-full"
+                    >
+                      Update password
+                    </Button>
+                  </form>
                 ) : null}
 
-                <Field label="Email address" htmlFor="auth-email">
-                  <Input
-                    id="auth-email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={event => setEmail(event.target.value)}
-                    placeholder="you@example.com"
-                    className="auth-input"
-                  />
-                </Field>
-                <Field
-                  label="Password"
-                  htmlFor="auth-password"
-                  action={
+                <p className="pt-1 text-center text-sm text-[#a1a1aa]">
+                  Remembered your password?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsForgotPassword(false);
+                      setResetRequested(false);
+                    }}
+                    className="font-medium text-[#b4f135] hover:underline"
+                  >
+                    Back to sign in
+                  </button>
+                </p>
+              </motion.div>
+            ) : mode === "email" ? (
+              <motion.div
+                key="email"
+                className="space-y-4"
+                initial={reduceMotion ? undefined : { opacity: 0, y: 6 }}
+                animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <form onSubmit={submitEmail} className="space-y-4">
+                  {isSignup ? (
+                    <Field label="Full name" htmlFor="auth-full-name">
+                      <Input
+                        id="auth-full-name"
+                        autoComplete="name"
+                        value={fullName}
+                        onChange={event => setFullName(event.target.value)}
+                        placeholder="Your full name"
+                        className="auth-input h-10 rounded-xl"
+                      />
+                    </Field>
+                  ) : null}
+
+                  <Field label="Email address" htmlFor="auth-email">
+                    <Input
+                      id="auth-email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={event => setEmail(event.target.value)}
+                      placeholder="you@example.com"
+                      className="auth-input h-10 rounded-xl"
+                    />
+                  </Field>
+                  <Field
+                    label="Password"
+                    htmlFor="auth-password"
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(visible => !visible)}
+                        className="inline-flex items-center gap-1.5 text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        )}
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    }
+                  >
+                    <Input
+                      id="auth-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={
+                        isSignup ? "new-password" : "current-password"
+                      }
+                      value={password}
+                      onChange={event => setPassword(event.target.value)}
+                      placeholder={
+                        isSignup
+                          ? "8+ chars, A-Z, a-z, 0-9, symbol"
+                          : "Enter your password"
+                      }
+                      className="auth-input h-10 rounded-xl"
+                    />
+                    {isSignup ? (
+                      <PasswordChecklist password={password} />
+                    ) : null}
+                  </Field>
+
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    size="lg"
+                    className="h-11 w-full rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] hover:bg-[#c6f754]"
+                  >
+                    {isSignup ? "Create account" : "Sign in with email"}
+                  </Button>
+                </form>
+
+                {!isSignup ? (
+                  <div className="text-right">
                     <button
                       type="button"
-                      onClick={() => setShowPassword(visible => !visible)}
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-white"
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
+                      onClick={() => setIsForgotPassword(true)}
+                      className="text-xs font-medium text-[#a1a1aa] hover:text-[#f4f4f5]"
                     >
-                      {showPassword ? (
-                        <EyeOff className="h-3.5 w-3.5" />
-                      ) : (
-                        <Eye className="h-3.5 w-3.5" />
-                      )}
-                      {showPassword ? "Hide" : "Show"}
+                      Forgot password?
                     </button>
-                  }
-                >
-                  <Input
-                    id="auth-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete={
-                      isSignup ? "new-password" : "current-password"
-                    }
-                    value={password}
-                    onChange={event => setPassword(event.target.value)}
-                    placeholder="At least 8 characters"
-                    className="auth-input"
-                  />
-                </Field>
+                  </div>
+                ) : null}
 
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="h-11 w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  {isSignup ? "Create account" : "Sign in with email"}
-                </Button>
-                <p className="text-center text-sm text-muted-foreground">
-                  {isSignup
-                    ? "Already have an account?"
-                    : "New to Adaptive Fitness?"}{" "}
+                {emailVerifyPending ? (
+                  <form
+                    onSubmit={verifyEmail}
+                    className="space-y-4 border-t border-white/[0.08] pt-4"
+                  >
+                    <p className="text-xs leading-5 text-[#a1a1aa]">
+                      Enter the 6-digit OTP sent to{" "}
+                      <span className="font-medium text-[#f4f4f5]">
+                        {email.trim().toLowerCase()}
+                      </span>{" "}
+                      to verify your email and finish creating your account.
+                    </p>
+                    <Field
+                      label="6-digit email verification code"
+                      htmlFor="auth-email-code"
+                    >
+                      <InputOTP
+                        id="auth-email-code"
+                        maxLength={6}
+                        inputMode="numeric"
+                        value={emailCode}
+                        onChange={val =>
+                          setEmailCode(val.replace(/\D/g, "").slice(0, 6))
+                        }
+                        containerClassName="justify-center"
+                      >
+                        <InputOTPGroup className="gap-2">
+                          {[0, 1, 2, 3, 4, 5].map(slot => (
+                            <InputOTPSlot
+                              key={slot}
+                              index={slot}
+                              className="h-12 w-11 rounded-xl border border-white/15 bg-[#1f2229] font-mono text-lg font-semibold text-[#f4f4f5] first:rounded-xl last:rounded-xl data-[active=true]:border-[#c6ff38] data-[active=true]:ring-[#c6ff38]/30"
+                            />
+                          ))}
+                        </InputOTPGroup>
+                      </InputOTP>
+                    </Field>
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      variant="ink"
+                      size="lg"
+                      className="w-full"
+                    >
+                      Verify email
+                    </Button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting || emailResendSeconds > 0}
+                      onClick={() => void resendEmailOtp()}
+                      className="block w-full text-center text-xs font-medium text-[#a1a1aa] transition-colors hover:text-[#c6ff38] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {emailResendSeconds > 0
+                        ? `Resend OTP in ${emailResendSeconds}s`
+                        : "Resend verification OTP"}
+                    </button>
+                  </form>
+                ) : null}
+
+                <p className="pt-1 text-center text-sm text-[#a1a1aa]">
+                  {isSignup ? "Already have an account?" : "New to Heuristic?"}{" "}
                   <button
                     type="button"
                     onClick={() => switchMode(!isSignup)}
-                    className="font-medium text-primary hover:text-primary/80"
+                    className="font-medium text-[#b4f135] hover:underline"
                   >
                     {isSignup ? "Sign in" : "Create an account"}
                   </button>
                 </p>
-              </motion.form>
+              </motion.div>
             ) : (
               <motion.div
                 key="phone"
                 className="space-y-4"
-                initial={reduceMotion ? undefined : { opacity: 0, x: 10 }}
-                animate={reduceMotion ? undefined : { opacity: 1, x: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, x: -10 }}
-                transition={{ duration: 0.2 }}
+                initial={reduceMotion ? undefined : { opacity: 0, y: 6 }}
+                animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
                 <form onSubmit={requestOtp} className="space-y-4">
                   <Field label="Phone number" htmlFor="auth-phone">
@@ -402,13 +863,14 @@ export default function AuthEntry() {
                       value={phone}
                       onChange={event => setPhone(event.target.value)}
                       placeholder="+1 415 555 2671"
-                      className="auth-input"
+                      className="auth-input h-10 rounded-xl"
                     />
                   </Field>
                   <Button
                     type="submit"
                     disabled={isSubmitting || phoneResendSeconds > 0}
-                    className="h-11 w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
+                    size="lg"
+                    className="h-11 w-full rounded-full bg-[#b4f135] font-semibold text-[#0b0c0e] tabular-nums hover:bg-[#c6f754]"
                   >
                     {phoneResendSeconds > 0
                       ? `Try again in ${phoneResendSeconds}s`
@@ -421,7 +883,7 @@ export default function AuthEntry() {
                   <p
                     role="status"
                     aria-live="polite"
-                    className="text-center text-xs text-muted-foreground"
+                    className="text-center text-xs text-[#a1a1aa]"
                   >
                     {phoneResendSeconds > 0
                       ? "A new code can be requested when the timer ends."
@@ -435,33 +897,37 @@ export default function AuthEntry() {
                 {otpRequested ? (
                   <form
                     onSubmit={verifyOtp}
-                    className="space-y-4 border-t border-white/10 pt-4"
+                    className="space-y-4 border-t border-white/[0.08] pt-4"
                   >
-                    <Field
-                      label="6-digit verification code"
-                      htmlFor="auth-otp"
-                    >
-                      <Input
+                    <Field label="6-digit verification code" htmlFor="auth-otp">
+                      <InputOTP
                         id="auth-otp"
-                        type="text"
+                        maxLength={6}
                         inputMode="numeric"
                         autoComplete="one-time-code"
-                        maxLength={6}
                         value={otp}
-                        onChange={event =>
-                          setOtp(
-                            event.target.value.replace(/\D/g, "").slice(0, 6)
-                          )
+                        onChange={val =>
+                          setOtp(val.replace(/\D/g, "").slice(0, 6))
                         }
-                        placeholder="000000"
-                        className="auth-input"
-                      />
+                        containerClassName="justify-center"
+                      >
+                        <InputOTPGroup className="gap-2">
+                          {[0, 1, 2, 3, 4, 5].map(slot => (
+                            <InputOTPSlot
+                              key={slot}
+                              index={slot}
+                              className="h-12 w-11 rounded-xl border border-white/15 bg-[#1f2229] font-mono text-lg font-semibold text-[#f4f4f5] first:rounded-xl last:rounded-xl data-[active=true]:border-[#c6ff38] data-[active=true]:ring-[#c6ff38]/30"
+                            />
+                          ))}
+                        </InputOTPGroup>
+                      </InputOTP>
                     </Field>
                     <Button
                       type="submit"
                       disabled={isSubmitting}
-                      variant="outline"
-                      className="h-11 w-full border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
+                      variant="ink"
+                      size="lg"
+                      className="w-full"
                     >
                       Verify and continue
                     </Button>
@@ -470,13 +936,63 @@ export default function AuthEntry() {
               </motion.div>
             )}
           </AnimatePresence>
-        </motion.div>
-      </div>
 
-      <p className="pointer-events-none absolute bottom-5 right-6 hidden text-right font-mono text-[8px] font-medium tracking-[0.12em] text-white/35 lg:block">
-        created and maintained by &lt;probanjee&gt;
-      </p>
+          {variant === "modal" ? (
+            <div className="mt-4 border-t border-white/[0.08] pt-3">
+              <button
+                type="button"
+                onClick={() => (onDismiss ?? enterPreview)()}
+                className="block w-full py-1 text-center text-xs text-[#a1a1aa] hover:text-white"
+              >
+                Stay on this page as guest
+              </button>
+            </div>
+          ) : null}
+        </motion.div>
+      </section>
     </div>
+  );
+}
+
+function PasswordChecklist({ password }: { password: string }) {
+  const criteria = getPasswordCriteria(password);
+  const items: Array<{ key: keyof typeof criteria; label: string }> = [
+    { key: "minLength", label: "8+ chars" },
+    { key: "uppercase", label: "1 uppercase (A-Z)" },
+    { key: "lowercase", label: "1 lowercase (a-z)" },
+    { key: "number", label: "1 number (0-9)" },
+    { key: "special", label: "1 special (!@#$)" },
+  ];
+
+  return (
+    <ul
+      aria-label="Password requirements"
+      className="grid grid-cols-2 gap-x-2 gap-y-1.5 pt-1 text-[11px]"
+    >
+      {items.map(item => {
+        const met = criteria[item.key];
+        return (
+          <li
+            key={item.key}
+            className={`flex items-center gap-1.5 transition-colors ${
+              met ? "text-[#c6ff38]" : "text-[#a1a1aa]"
+            }`}
+          >
+            <span
+              className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                met
+                  ? "border-[#c6ff38] bg-[#c6ff38]/15"
+                  : "border-white/20 bg-transparent"
+              }`}
+              aria-hidden="true"
+            >
+              {met ? <Check className="h-2.5 w-2.5" strokeWidth={2.5} /> : null}
+            </span>
+            <span>{item.label}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -494,43 +1010,12 @@ function Field({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <Label htmlFor={htmlFor} className="text-white">
+        <Label htmlFor={htmlFor} className="text-sm font-medium text-[#f4f4f5]">
           {label}
         </Label>
         {action}
       </div>
       {children}
     </div>
-  );
-}
-
-function TrustItem({
-  icon: Icon,
-  label,
-  detail,
-}: {
-  icon: typeof ShieldCheck;
-  label: string;
-  detail: string;
-}) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-      <Icon className="h-4 w-4 text-primary" />
-      <p className="mt-2 text-xs font-semibold text-white">{label}</p>
-      <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-        {detail}
-      </p>
-    </div>
-  );
-}
-
-function GoogleMark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="grid h-5 w-5 place-items-center rounded-full bg-white text-xs font-bold text-[#4285f4]"
-    >
-      G
-    </span>
   );
 }

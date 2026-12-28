@@ -19,10 +19,17 @@ const db = vi.hoisted(() => ({
 
 const providers = vi.hoisted(() => {
   const otpSend = vi.fn().mockResolvedValue({ providerMessageId: "otp" });
+  const emailSend = vi.fn().mockResolvedValue({ providerMessageId: "email" });
+  const sendWelcomeConfirmationEmail = vi
+    .fn()
+    .mockResolvedValue({ providerMessageId: "welcome" });
   return {
     otpSend,
+    emailSend,
+    sendWelcomeConfirmationEmail,
+    buildOtpEmailHtml: vi.fn((code: string) => `<p>${code}</p>`),
     getEmailProvider: vi.fn(() => ({
-      send: vi.fn().mockResolvedValue({ providerMessageId: "email" }),
+      send: emailSend,
     })),
     getOtpProvider: vi.fn(() => ({ send: otpSend })),
   };
@@ -33,6 +40,7 @@ vi.mock("./auth/providers", () => providers);
 
 import {
   requestPhoneOtp,
+  signUpWithEmail,
   verifyEmailCode,
   verifyPhoneOtp,
 } from "./auth/service";
@@ -104,12 +112,65 @@ describe("authentication challenge security", () => {
     expect(providers.getOtpProvider).not.toHaveBeenCalled();
   });
 
-  it("persists email verification before returning the user", async () => {
+  it("rejects weak passwords on email signup", async () => {
+    for (const weak of [
+      "Sh1!",
+      "alllower1!",
+      "ALLUPPER1!",
+      "NoNumber!!",
+      "NoSpecial1",
+    ]) {
+      await expect(
+        signUpWithEmail({
+          fullName: "Test Athlete",
+          email: "athlete@example.com",
+          password: weak,
+        })
+      ).rejects.toThrow("uppercase letter");
+    }
+    expect(db.createLocalUser).not.toHaveBeenCalled();
+  });
+
+  it("always leaves new email signups unverified and sends an email OTP", async () => {
+    db.getUserByEmail.mockResolvedValueOnce(undefined);
+    db.createLocalUser.mockResolvedValueOnce({
+      id: 99,
+      email: "athlete@example.com",
+      name: "Test Athlete",
+    });
+    db.getLatestActiveChallenge.mockResolvedValueOnce(undefined);
+
+    await signUpWithEmail({
+      fullName: "Test Athlete",
+      email: "athlete@example.com",
+      password: "StrongPass1!",
+    });
+
+    expect(db.createLocalUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailVerifiedAt: null,
+      })
+    );
+    expect(db.createAuthChallenge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: "email",
+        purpose: "email_verification",
+      })
+    );
+    expect(providers.emailSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "athlete@example.com",
+        subject: "Verify your Heuristic account",
+      })
+    );
+  });
+
+  it("persists email verification and sends a confirmation email before returning the user", async () => {
     const challengeHash = crypto
       .createHash("sha256")
       .update("123456")
       .digest("hex");
-    const user = { id: 7, email: "athlete@example.com" };
+    const user = { id: 7, email: "athlete@example.com", name: "Alex" };
     db.getLatestActiveChallenge.mockResolvedValueOnce({
       id: 14,
       attemptCount: 0,
@@ -123,6 +184,11 @@ describe("authentication challenge security", () => {
 
     expect(db.consumeAuthChallenge).toHaveBeenCalledWith(14);
     expect(db.markUserEmailVerified).toHaveBeenCalledWith(7);
+    expect(providers.sendWelcomeConfirmationEmail).toHaveBeenCalledWith(
+      "athlete@example.com",
+      "Alex",
+      "email"
+    );
   });
 
   it("rejects an email verification challenge after the maximum attempts", async () => {

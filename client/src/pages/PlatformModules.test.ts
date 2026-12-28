@@ -40,16 +40,15 @@ describe("platform module navigation contract", () => {
   });
 
   it("keeps the module data and visualization contracts server-backed", () => {
-    expect(moduleSource).toContain("trpc.exercises.catalog.useQuery()");
-    expect(moduleSource).toContain("trpc.recommendation.today.useQuery()");
+    expect(moduleSource).toContain("trpc.exercises.catalog.useQuery(");
+    expect(moduleSource).toContain("trpc.recommendation.today.useQuery(");
+    expect(moduleSource).toContain("trpc.progress.summary.useQuery(rangeInput");
+    expect(moduleSource).toContain("trpc.history.list.useQuery(rangeInput");
+    expect(moduleSource).toContain("trpc.notifications.activity.useQuery(");
     expect(moduleSource).toContain(
-      "trpc.progress.summary.useQuery(rangeInput)"
+      "trpc.analytics.exerciseMix.useQuery(rangeInput"
     );
-    expect(moduleSource).toContain("trpc.history.list.useQuery(rangeInput)");
-    expect(moduleSource).toContain("trpc.notifications.activity.useQuery()");
-    expect(moduleSource).toContain(
-      "trpc.analytics.exerciseMix.useQuery(rangeInput)"
-    );
+    expect(moduleSource).toContain("enabled: !isPreviewMode");
     expect(moduleSource).toContain("Search name, muscle, equipment");
     expect(moduleSource).toContain(
       "Consistency data is temporarily unavailable"

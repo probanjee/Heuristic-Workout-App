@@ -1,15 +1,25 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { invokeLLM } from "./_core/llm";
-import { COOKIE_NAME } from "@shared/const";
+import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
+import { hasConfiguredLlmProvider, invokeLLM } from "./_core/llm";
 import { getSessionCookieOptions } from "./_core/cookies";
+import { sdk } from "./_core/sdk";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { authEmail, authPhone } from "./auth/router";
 import {
+  changeUserPassword,
+  isStrongPassword,
+  PASSWORD_POLICY_MESSAGE,
+} from "./auth/service";
+import {
+  appendCoachMessage,
+  clearCoachMessages,
   completeDailyWorkout,
+  getCoachMessages,
   getExerciseCatalog,
   getExerciseMix,
   getNotificationActivity,
-  getUserByOpenId,
   getUserProfile,
   getWorkoutHistory,
   getWorkoutProgress,
@@ -21,6 +31,20 @@ import {
 import { buildDailyRecommendation } from "./recommendations";
 import { generateDailyWorkout } from "./workoutEngine";
 import { storagePut } from "./storage";
+
+async function setSessionCookie(
+  ctx: { req: any; res: any },
+  user: { openId: string; name: string | null }
+): Promise<{ success: true }> {
+  const token = await sdk.createSessionToken(user.openId, {
+    name: user.name ?? "",
+  });
+  ctx.res.cookie(COOKIE_NAME, token, {
+    ...getSessionCookieOptions(ctx.req),
+    maxAge: ONE_YEAR_MS,
+  });
+  return { success: true };
+}
 
 const profileInput = z.object({
   onboardingStep: z.number().int().min(0).max(8),
@@ -83,11 +107,40 @@ export const appRouter = router({
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
-      // Clear legacy session cookie if present
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
+    changePassword: protectedProcedure
+      .input(
+        z.object({
+          currentPassword: z.string().min(1).max(128),
+          newPassword: z
+            .string()
+            .min(8, PASSWORD_POLICY_MESSAGE)
+            .max(128)
+            .refine(isStrongPassword, PASSWORD_POLICY_MESSAGE),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await changeUserPassword(
+            ctx.user.id,
+            input.currentPassword,
+            input.newPassword
+          );
+        } catch (error) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Could not update password",
+          });
+        }
+      }),
+    email: authEmail(setSessionCookie),
+    phone: authPhone(setSessionCookie),
   }),
   exercises: router({
     catalog: protectedProcedure.query(() => getExerciseCatalog()),
@@ -200,34 +253,197 @@ export const appRouter = router({
       ),
   }),
   assistant: router({
+    history: protectedProcedure.query(({ ctx }) =>
+      getCoachMessages(ctx.user.id, 30)
+    ),
+    clear: protectedProcedure.mutation(async ({ ctx }) => {
+      await clearCoachMessages(ctx.user.id);
+      return { success: true } as const;
+    }),
     ask: protectedProcedure
-      .input(z.object({ question: z.string().trim().min(2).max(1000) }))
+      .input(
+        z.object({
+          question: z.string().trim().min(2).max(1000),
+          history: z
+            .array(
+              z.object({
+                role: z.enum(["user", "assistant"]),
+                content: z.string().max(4000),
+              })
+            )
+            .max(12)
+            .optional(),
+          focusExerciseSlug: z.string().max(96).optional(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         const profile = await getUserProfile(ctx.user.id);
         const plan = generateDailyWorkout(profile);
-        const response = await invokeLLM({
-          model: "gpt-5-mini",
-          messages: [
-            {
-              role: "system",
-              content:
-                "You are Adaptive Fitness Assistant. Give concise, safety-conscious fitness guidance and explain the supplied plan. The deterministic recommendation engine is authoritative: never invent, replace, or prescribe a different workout. Encourage a qualified professional for pain, injury, or medical concerns.",
-            },
-            {
-              role: "user",
-              content: JSON.stringify({
-                question: input.question,
-                profile,
-                plan,
-              }),
-            },
-          ],
-          reasoning: { effort: "minimal" },
+        const focusExercise =
+          plan.status === "ready" && input.focusExerciseSlug
+            ? plan.exercises.find(item => item.slug === input.focusExerciseSlug)
+            : undefined;
+
+        const buildDeterministicFallback = (notice?: string) => {
+          if (plan.status !== "ready") {
+            return [
+              "Complete your training profile in **Onboarding** first so today's workout and form guidance can match your goals, equipment, and recovery.",
+              notice ? `\n*${notice}*` : "",
+            ]
+              .filter(Boolean)
+              .join("\n");
+          }
+
+          if (focusExercise) {
+            const cues = focusExercise.tutorialSteps
+              .map((step, index) => `${index + 1}. ${step}`)
+              .join("\n");
+            return [
+              `**${focusExercise.name}** (${focusExercise.sets} sets · ${focusExercise.mode === "timed" ? `${focusExercise.targetSeconds ?? 30}s` : `${focusExercise.reps} reps`} · ${focusExercise.restSeconds}s rest)`,
+              "",
+              focusExercise.instructions,
+              "",
+              "**Key form cues:**",
+              cues,
+              "",
+              "If you feel sharp joint pain, stop that movement and consult a qualified professional.",
+              notice ? `\n*${notice}*` : "",
+            ]
+              .filter(line => line !== "")
+              .join("\n");
+          }
+
+          const reasonSummary = plan.reasonCodes
+            .map(code => `- **${code.toLowerCase().replaceAll("_", " ")}**`)
+            .join("\n");
+
+          return [
+            `Today's plan (**${plan.title}**, ${plan.durationMinutes} min) was built from your saved profile using:`,
+            reasonSummary,
+            "",
+            `Planned movements: ${plan.exercises.map(ex => ex.name).join(", ")}.`,
+            "Select any movement in the left context panel for specific setup and form cues.",
+            notice ? `\n*${notice}*` : "",
+          ].join("\n");
+        };
+
+        await appendCoachMessage(
+          ctx.user.id,
+          "user",
+          input.question,
+          input.focusExerciseSlug
+        );
+
+        let answer: string;
+        if (!hasConfiguredLlmProvider()) {
+          answer = buildDeterministicFallback(
+            "Live conversational LLM responses are offline because no AI key (AI_GATEWAY_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or BUILT_IN_FORGE_API_KEY) is configured; showing deterministic guidance from your active server plan."
+          );
+        } else {
+          try {
+            const historyMessages = (input.history ?? []).map(item => ({
+              role: item.role,
+              content: item.content,
+            }));
+
+            const response = await invokeLLM({
+              model: "gpt-5-mini",
+              messages: [
+                {
+                  role: "system",
+                  content: [
+                    "You are the Session Coach inside Heuristic Adaptive Fitness.",
+                    "Give concise, practical, safety-conscious training guidance grounded strictly in the supplied profile and server-generated workout plan.",
+                    "The deterministic planner is authoritative: never invent, replace, or prescribe a different workout.",
+                    "If the user reports pain, injury, or medical symptoms, advise stopping the exercise and consulting a qualified healthcare or coaching professional.",
+                    `Active server context: ${JSON.stringify({ profile, plan, focusExercise })}`,
+                  ].join(" "),
+                },
+                ...historyMessages,
+                {
+                  role: "user",
+                  content: input.question,
+                },
+              ],
+              reasoning: { effort: "minimal" },
+            });
+            const content = response.choices[0]?.message?.content;
+            answer =
+              typeof content === "string"
+                ? content
+                : buildDeterministicFallback();
+          } catch {
+            answer = buildDeterministicFallback(
+              "Live LLM phrasing failed; showing deterministic guidance from your active server plan."
+            );
+          }
+        }
+
+        await appendCoachMessage(
+          ctx.user.id,
+          "assistant",
+          answer,
+          input.focusExerciseSlug
+        );
+        return answer;
+      }),
+  }),
+  wearables: router({
+    importRecovery: protectedProcedure
+      .input(
+        z.object({
+          provider: z.enum(["apple_health", "google_health_connect", "garmin"]),
+          sleepHours: z.number().min(0).max(24).optional(),
+          restingHrBpm: z.number().int().min(30).max(160).optional(),
+          hrvMs: z.number().int().min(5).max(250).optional(),
+          readinessScore: z.number().int().min(1).max(100).optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const current = await getUserProfile(ctx.user.id);
+        let sleepQuality = current?.sleepQuality ?? 3;
+        if (typeof input.sleepHours === "number") {
+          sleepQuality = Math.min(
+            5,
+            Math.max(1, Math.round(input.sleepHours / 1.7))
+          );
+        }
+        let fatigueLevel = current?.fatigueLevel ?? 3;
+        if (typeof input.readinessScore === "number") {
+          fatigueLevel =
+            input.readinessScore >= 80
+              ? 1
+              : input.readinessScore >= 65
+                ? 2
+                : input.readinessScore >= 45
+                  ? 3
+                  : input.readinessScore >= 25
+                    ? 4
+                    : 5;
+        } else if (typeof input.hrvMs === "number") {
+          fatigueLevel = input.hrvMs >= 65 ? 2 : input.hrvMs >= 40 ? 3 : 4;
+        }
+        const recoveryFeeling =
+          fatigueLevel <= 2 && sleepQuality >= 4
+            ? "energized"
+            : fatigueLevel >= 4 || sleepQuality <= 2
+              ? "sore"
+              : "steady";
+
+        const profile = await upsertUserProfile(ctx.user.id, {
+          onboardingStep: current?.onboardingStep ?? 8,
+          onboardingCompleted: current?.onboardingCompleted ?? 1,
+          sleepQuality,
+          fatigueLevel,
+          recoveryFeeling,
         });
-        const content = response.choices[0]?.message?.content;
-        return typeof content === "string"
-          ? content
-          : "I could not prepare an answer right now. Please try again.";
+        return {
+          provider: input.provider,
+          sleepQuality,
+          fatigueLevel,
+          recoveryFeeling,
+          profile,
+        };
       }),
   }),
   workout: router({

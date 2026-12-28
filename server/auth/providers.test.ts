@@ -1,6 +1,23 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENV } from "../_core/env";
-import { getEmailProvider, getOtpProvider } from "./providers";
+
+const sendMailMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ messageId: "<smtp-msg-1@heuristic>" })
+);
+const createTransportMock = vi.hoisted(() =>
+  vi.fn(() => ({ sendMail: sendMailMock }))
+);
+
+vi.mock("nodemailer", () => ({
+  default: { createTransport: createTransportMock },
+  createTransport: createTransportMock,
+}));
+
+import {
+  getEmailProvider,
+  getOtpProvider,
+  sendWelcomeConfirmationEmail,
+} from "./providers";
 
 describe("authentication provider safety", () => {
   it("does not expose OTP contents from the development adapter", async () => {
@@ -117,5 +134,75 @@ describe("authentication provider safety", () => {
     expect(result.providerMessageId).not.toContain("secret");
     ENV.authMode = originalMode;
     ENV.isProduction = originalProduction;
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("uses SmtpEmailProvider when AUTH_EMAIL_MODE=smtp and sends branded OTP and welcome emails", async () => {
+    const origEmailMode = ENV.authEmailMode;
+    const origHost = ENV.smtpHost;
+    const origPort = ENV.smtpPort;
+    const origSecure = ENV.smtpSecure;
+    const origUser = ENV.smtpUser;
+    const origPass = ENV.smtpPass;
+    const origFrom = ENV.smtpFrom;
+
+    ENV.authEmailMode = "smtp";
+    ENV.smtpHost = "smtp.example.com";
+    ENV.smtpPort = 587;
+    ENV.smtpSecure = false;
+    ENV.smtpUser = "noreply@example.com";
+    ENV.smtpPass = "app-password";
+    ENV.smtpFrom = "noreply@example.com";
+
+    try {
+      const provider = getEmailProvider();
+      expect(provider.constructor.name).toBe("SmtpEmailProvider");
+
+      const sent = await sendWelcomeConfirmationEmail(
+        "athlete@example.com",
+        "Alex",
+        "google"
+      );
+      expect(sent.providerMessageId).toBe("<smtp-msg-1@heuristic>");
+      expect(createTransportMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          host: "smtp.example.com",
+          port: 587,
+          secure: false,
+          auth: { user: "noreply@example.com", pass: "app-password" },
+        })
+      );
+      expect(sendMailMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "athlete@example.com",
+          subject: expect.stringContaining("Google sign-in confirmed"),
+          html: expect.stringContaining("Alex"),
+        })
+      );
+    } finally {
+      ENV.authEmailMode = origEmailMode;
+      ENV.smtpHost = origHost;
+      ENV.smtpPort = origPort;
+      ENV.smtpSecure = origSecure;
+      ENV.smtpUser = origUser;
+      ENV.smtpPass = origPass;
+      ENV.smtpFrom = origFrom;
+    }
+  });
+
+  it("throws a clear error when AUTH_EMAIL_MODE=smtp is missing SMTP credentials", () => {
+    const origEmailMode = ENV.authEmailMode;
+    const origHost = ENV.smtpHost;
+    ENV.authEmailMode = "smtp";
+    ENV.smtpHost = "";
+    try {
+      expect(() => getEmailProvider()).toThrow("SMTP credentials");
+    } finally {
+      ENV.authEmailMode = origEmailMode;
+      ENV.smtpHost = origHost;
+    }
   });
 });

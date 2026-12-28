@@ -217,13 +217,63 @@ const normalizeToolChoice = (
   return toolChoice;
 };
 
-const resolveApiUrl = () =>
-  ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/chat/completions`
-    : "https://forge.manus.im/v1/chat/completions";
+export function hasConfiguredLlmProvider(): boolean {
+  return Boolean(
+    ENV.aiGatewayApiKey ||
+      ENV.openAiApiKey ||
+      ENV.geminiApiKey ||
+      ENV.forgeApiKey
+  );
+}
+
+const resolveLlmTransport = (requestedModel?: string) => {
+  if (ENV.forgeApiKey) {
+    const base =
+      ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
+        ? ENV.forgeApiUrl.replace(/\/$/, "")
+        : "https://forge.manus.im";
+    return {
+      provider: "forge" as const,
+      url: `${base}/v1/chat/completions`,
+      apiKey: ENV.forgeApiKey,
+      model: requestedModel || "gpt-5-mini",
+    };
+  }
+  if (ENV.aiGatewayApiKey) {
+    return {
+      provider: "ai-gateway" as const,
+      url: "https://ai-gateway.vercel.sh/v1/chat/completions",
+      apiKey: ENV.aiGatewayApiKey,
+      model: requestedModel || "openai/gpt-4o-mini",
+    };
+  }
+  if (ENV.openAiApiKey) {
+    const base =
+      ENV.openAiBaseUrl && ENV.openAiBaseUrl.trim().length > 0
+        ? ENV.openAiBaseUrl.replace(/\/$/, "")
+        : "https://api.openai.com";
+    return {
+      provider: "openai" as const,
+      url: `${base}/v1/chat/completions`,
+      apiKey: ENV.openAiApiKey,
+      model: ENV.openAiModel || requestedModel || "gpt-4o-mini",
+    };
+  }
+  if (ENV.geminiApiKey) {
+    return {
+      provider: "gemini" as const,
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      apiKey: ENV.geminiApiKey,
+      model: ENV.geminiModel || "gemini-2.5-flash",
+    };
+  }
+  throw new Error(
+    "No LLM API key configured (AI_GATEWAY_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or BUILT_IN_FORGE_API_KEY)"
+  );
+};
 
 const assertApiKey = () => {
-  if (!ENV.forgeApiKey) {
+  if (!hasConfiguredLlmProvider()) {
     throw new Error("OPENAI_API_KEY is not configured");
   }
 };
@@ -343,7 +393,7 @@ const fetchWithBackoff = async (
 };
 
 export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
-  assertApiKey();
+  const transport = resolveLlmTransport(params.model);
 
   const {
     messages,
@@ -354,7 +404,6 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     output_schema,
     responseFormat,
     response_format,
-    model,
     thinking,
     reasoning,
     maxTokens,
@@ -362,12 +411,9 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   } = params;
 
   const payload: Record<string, unknown> = {
+    model: transport.model,
     messages: messages.map(normalizeMessage),
   };
-
-  if (model) {
-    payload.model = model;
-  }
 
   if (tools && tools.length > 0) {
     payload.tools = tools;
@@ -386,10 +432,10 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.max_tokens = resolvedMaxTokens;
   }
 
-  if (thinking) {
+  if (thinking && transport.provider === "forge") {
     payload.thinking = thinking;
   }
-  if (reasoning) {
+  if (reasoning && transport.provider === "forge") {
     payload.reasoning = reasoning;
   }
 
@@ -404,11 +450,11 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.response_format = normalizedResponseFormat;
   }
 
-  const response = await fetchWithBackoff(resolveApiUrl(), {
+  const response = await fetchWithBackoff(transport.url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${ENV.forgeApiKey}`,
+      authorization: `Bearer ${transport.apiKey}`,
     },
     body: JSON.stringify(payload),
   });

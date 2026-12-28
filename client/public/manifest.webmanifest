@@ -1,0 +1,19 @@
+{
+  "name": "Heuristic — Adaptive Fitness",
+  "short_name": "Heuristic",
+  "description": "Adaptive workouts shaped around recovery, equipment, timed interval cues, and offline set tracking.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#111215",
+  "theme_color": "#111215",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

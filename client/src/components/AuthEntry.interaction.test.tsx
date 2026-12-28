@@ -10,25 +10,74 @@ import {
   queryByText,
 } from "@testing-library/dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import AuthEntry from "./AuthEntry";
 
 const toastMock = vi.hoisted(() => ({
   error: vi.fn(),
   info: vi.fn(),
   success: vi.fn(),
 }));
+
+const trpcMocks = vi.hoisted(() => ({
+  invalidateMe: vi.fn().mockResolvedValue(undefined),
+  signUp: vi.fn().mockResolvedValue({
+    success: true,
+    signedIn: false,
+    verificationChannel: "email",
+  }),
+  signIn: vi.fn().mockResolvedValue({ success: true }),
+  verifyEmail: vi.fn().mockResolvedValue({ success: true }),
+  resendVerification: vi.fn().mockResolvedValue({ success: true }),
+  requestOtp: vi.fn().mockResolvedValue({ success: true }),
+  verifyOtp: vi.fn().mockResolvedValue({ success: true }),
+}));
+
 vi.mock("sonner", () => ({ toast: toastMock }));
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: () => ({
+      auth: { me: { invalidate: trpcMocks.invalidateMe } },
+    }),
     auth: {
-      signInWithPassword: vi.fn().mockResolvedValue({ data: { session: {}, user: {} }, error: null }),
-      signUp: vi.fn().mockResolvedValue({ data: { session: {}, user: {} }, error: null }),
-      signInWithOtp: vi.fn().mockResolvedValue({ data: {}, error: null }),
-      verifyOtp: vi.fn().mockResolvedValue({ data: { session: {} }, error: null }),
-      signInWithOAuth: vi.fn().mockResolvedValue({ data: {}, error: null }),
-      getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
-      onAuthStateChange: vi.fn().mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
-      signOut: vi.fn().mockResolvedValue({ error: null }),
+      email: {
+        signUp: {
+          useMutation: () => ({
+            mutateAsync: trpcMocks.signUp,
+            isPending: false,
+          }),
+        },
+        signIn: {
+          useMutation: () => ({
+            mutateAsync: trpcMocks.signIn,
+            isPending: false,
+          }),
+        },
+        verify: {
+          useMutation: () => ({
+            mutateAsync: trpcMocks.verifyEmail,
+            isPending: false,
+          }),
+        },
+        resendVerification: {
+          useMutation: () => ({
+            mutateAsync: trpcMocks.resendVerification,
+            isPending: false,
+          }),
+        },
+      },
+      phone: {
+        requestOtp: {
+          useMutation: () => ({
+            mutateAsync: trpcMocks.requestOtp,
+            isPending: false,
+          }),
+        },
+        verifyOtp: {
+          useMutation: () => ({
+            mutateAsync: trpcMocks.verifyOtp,
+            isPending: false,
+          }),
+        },
+      },
     },
   },
 }));
@@ -37,6 +86,8 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy({}, { get: () => "div" }),
   useReducedMotion: () => true,
 }));
+
+import AuthEntry from "./AuthEntry";
 
 const toastError = toastMock.error;
 
@@ -47,7 +98,17 @@ let root: Root;
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeEach(() => {
+  (globalThis as any).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   toastError.mockReset();
+  trpcMocks.signUp.mockClear();
+  trpcMocks.signIn.mockClear();
+  trpcMocks.requestOtp.mockClear();
+  trpcMocks.verifyOtp.mockClear();
+  trpcMocks.invalidateMe.mockClear();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -75,11 +136,7 @@ describe("AuthEntry interactive behavior", () => {
 
   it("reaches the phone OTP verification controls through the real phone mode", async () => {
     await act(async () => {
-      root.render(
-        React.createElement(AuthEntry, {
-          onPhoneRequest: async () => undefined,
-        })
-      );
+      root.render(React.createElement(AuthEntry));
     });
 
     await act(async () => {
@@ -94,6 +151,9 @@ describe("AuthEntry interactive behavior", () => {
       );
     });
 
+    expect(trpcMocks.requestOtp).toHaveBeenCalledWith({
+      phone: "+14155552671",
+    });
     expect(container.querySelector("#auth-otp")).toBeTruthy();
     expect(
       getByRole(container, "button", { name: "Verify and continue" })
@@ -102,11 +162,7 @@ describe("AuthEntry interactive behavior", () => {
 
   it("starts a resend countdown after a phone OTP is sent", async () => {
     await act(async () => {
-      root.render(
-        React.createElement(AuthEntry, {
-          onPhoneRequest: async () => undefined,
-        })
-      );
+      root.render(React.createElement(AuthEntry));
     });
 
     await act(async () => {
@@ -129,11 +185,12 @@ describe("AuthEntry interactive behavior", () => {
     ).toBeTruthy();
   });
 
-  it("routes email signup through supabase signUp", async () => {
-    const { supabase } = await import("@/lib/supabase");
+  it("routes email signup through strong password validation and requires email OTP", async () => {
     await act(async () => {
       root.render(React.createElement(AuthEntry));
     });
+
+    expect(queryByText(container, "Apple")).toBeNull();
 
     await act(async () => {
       fireEvent.click(
@@ -149,7 +206,23 @@ describe("AuthEntry interactive behavior", () => {
         target: { value: "athlete@example.com" },
       });
       fireEvent.input(container.querySelector("#auth-password")!, {
-        target: { value: "securepass123" },
+        target: { value: "weakpass123" },
+      });
+    });
+
+    await act(async () => {
+      fireEvent.submit(
+        getByRole(container, "button", { name: "Create account" })
+      );
+    });
+    expect(trpcMocks.signUp).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalledWith(
+      expect.stringContaining("uppercase letter")
+    );
+
+    await act(async () => {
+      fireEvent.input(container.querySelector("#auth-password")!, {
+        target: { value: "StrongPass1!" },
       });
     });
 
@@ -159,13 +232,16 @@ describe("AuthEntry interactive behavior", () => {
       );
     });
 
-    expect(supabase.auth.signUp).toHaveBeenCalledWith({
+    expect(trpcMocks.signUp).toHaveBeenCalledWith({
+      fullName: "Test Athlete",
       email: "athlete@example.com",
-      password: "securepass123",
-      options: {
-        data: { full_name: "Test Athlete" },
-      },
+      password: "StrongPass1!",
     });
+    expect(trpcMocks.invalidateMe).not.toHaveBeenCalled();
+    expect(container.querySelector("#auth-email-code")).toBeTruthy();
+    expect(
+      getByRole(container, "button", { name: "Verify email" })
+    ).toBeTruthy();
   });
 
   it("renders validation feedback when signup receives invalid identity data", async () => {

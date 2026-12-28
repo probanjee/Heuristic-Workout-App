@@ -153,3 +153,15 @@ export const workoutFeedback = pgTable("workout_feedback", {
 
 export type WorkoutFeedback = typeof workoutFeedback.$inferSelect;
 export type InsertWorkoutFeedback = typeof workoutFeedback.$inferInsert;
+
+export const coachMessages = pgTable("coach_messages", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull(),
+  role: text("role").$type<"user" | "assistant">().notNull(),
+  content: text("content").notNull(),
+  focusExerciseSlug: varchar("focusExerciseSlug", { length: 96 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type CoachMessage = typeof coachMessages.$inferSelect;
+export type InsertCoachMessage = typeof coachMessages.$inferInsert;
