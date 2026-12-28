@@ -364,7 +364,7 @@ export default function Home() {
           <h1 className="font-display text-5xl leading-[0.94] font-bold tracking-[0.01em] uppercase text-white sm:text-7xl lg:text-[84px]">
             The Future of
             <br />
-            <span className="text-[#c6ff38]">Adaptive Training</span>
+            <span className="text-[#b4f135]">Adaptive Training</span>
           </h1>
           <p className="max-w-xl text-balance text-sm leading-6 text-[#d4d4d8] sm:text-base">
             Structured strength and core workouts calibrated to your sleep,
@@ -375,7 +375,7 @@ export default function Home() {
             <Button
               asChild
               size="lg"
-              className="h-12 gap-2 rounded-full bg-[#c6ff38] px-7 text-sm font-bold tracking-wide uppercase text-[#0b0c0e] shadow-none hover:bg-[#d6ff66]"
+              className="h-12 gap-2 rounded-full bg-[#b4f135] px-7 text-sm font-bold tracking-wide uppercase text-[#0b0c0e] shadow-none hover:bg-[#c6f754]"
             >
               <Link href="/workout">
                 Start workout
@@ -386,7 +386,7 @@ export default function Home() {
               asChild
               size="lg"
               variant="outline"
-              className="h-12 rounded-full border-white/25 bg-[#111215]/70 px-6 text-sm font-semibold text-white backdrop-blur-md hover:border-[#c6ff38]/60 hover:bg-[#17191e]"
+              className="h-12 rounded-full border-white/25 bg-[#111215]/70 px-6 text-sm font-semibold text-white backdrop-blur-md hover:border-[#b4f135]/60 hover:bg-[#17191e]"
             >
               <Link href="/exercises">Browse exercises</Link>
             </Button>
@@ -405,7 +405,7 @@ export default function Home() {
               key={`${item}-${idx}`}
               className="inline-flex shrink-0 items-center gap-3 font-display text-sm font-semibold tracking-[0.14em] uppercase text-[#d4d4d8]/80 sm:text-base"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#c6ff38]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#b4f135]" />
               {item}
             </span>
           ))}
@@ -416,7 +416,7 @@ export default function Home() {
       <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-14 pb-12 sm:px-6 sm:pt-20 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="font-mono text-xs tracking-wider uppercase text-[#c6ff38]">
+            <p className="font-mono text-xs tracking-wider uppercase text-[#b4f135]">
               Live workspace
             </p>
             <h2 className="mt-1 font-display text-3xl font-bold uppercase text-white sm:text-4xl">
@@ -425,7 +425,7 @@ export default function Home() {
           </div>
           <Link
             href="/exercises"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-[#c6ff38]"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-[#b4f135]"
           >
             Open exercise library
             <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
@@ -845,7 +845,7 @@ export default function Home() {
                       className="flex items-center justify-between py-2.5 text-sm transition-colors hover:text-[#b4f135]"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="w-5 font-mono text-xs text-[#71717a]">
+                        <span className="w-5 font-mono text-xs text-[#a1a1aa]">
                           {String(idx + 1).padStart(2, "0")}
                         </span>
                         <span className="truncate font-medium text-[#f4f4f5]">
@@ -1092,7 +1092,7 @@ export default function Home() {
               className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_50%,rgba(6,7,8,0.88)_100%)]"
             />
             <div className="absolute right-5 bottom-5 left-5">
-              <span className="inline-flex rounded-full bg-[#c6ff38] px-3 py-1 font-mono text-[11px] font-bold uppercase text-[#0b0c0e]">
+              <span className="inline-flex rounded-full bg-[#b4f135] px-3 py-1 font-mono text-[11px] font-bold uppercase text-[#0b0c0e]">
                 {String(activeFeatureIdx + 1).padStart(2, "0")} / 06
               </span>
               <p className="mt-2 font-display text-2xl font-bold uppercase text-white">
@@ -1110,18 +1110,18 @@ export default function Home() {
                     type="button"
                     aria-expanded={open}
                     onClick={() => setActiveFeatureIdx(idx)}
-                    className="flex w-full items-center justify-between gap-4 py-4 text-left transition-colors hover:text-[#c6ff38]"
+                    className="flex w-full items-center justify-between gap-4 py-4 text-left transition-colors hover:text-[#b4f135]"
                   >
                     <span
                       className={`text-base font-medium sm:text-lg ${
-                        open ? "text-[#c6ff38]" : "text-white"
+                        open ? "text-[#b4f135]" : "text-white"
                       }`}
                     >
                       {feat.title}
                     </span>
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-white">
                       {open ? (
-                        <Minus className="h-3.5 w-3.5 text-[#c6ff38]" />
+                        <Minus className="h-3.5 w-3.5 text-[#b4f135]" />
                       ) : (
                         <Plus className="h-3.5 w-3.5" />
                       )}
@@ -1141,7 +1141,7 @@ export default function Home() {
             <h2 className="font-display text-4xl leading-[0.94] font-bold uppercase text-white sm:text-5xl">
               Training
               <br />
-              <span className="text-[#c6ff38]">Re-Imagined</span>
+              <span className="text-[#b4f135]">Re-Imagined</span>
             </h2>
             <p className="text-sm leading-6 text-[#a1a1aa] lg:ml-auto lg:max-w-xs">
               Every control in KINETIQ is tuned to cut gym friction—faster set
@@ -1151,7 +1151,7 @@ export default function Home() {
               <Button
                 asChild
                 size="lg"
-                className="h-11 gap-2 rounded-full bg-[#c6ff38] px-6 text-xs font-bold tracking-wider uppercase text-[#0b0c0e] hover:bg-[#d6ff66]"
+                className="h-11 gap-2 rounded-full bg-[#b4f135] px-6 text-xs font-bold tracking-wider uppercase text-[#0b0c0e] hover:bg-[#c6f754]"
               >
                 <Link href="/exercises">
                   Explore exercises
@@ -1167,7 +1167,7 @@ export default function Home() {
       <section className="border-t border-white/[0.08] bg-[#0b0c0e] py-16 sm:py-24">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:px-8">
           <div className="space-y-3">
-            <p className="font-mono text-xs tracking-wider uppercase text-[#c6ff38]">
+            <p className="font-mono text-xs tracking-wider uppercase text-[#b4f135]">
               Questions, answered
             </p>
             <h2 className="font-display text-4xl leading-[0.94] font-bold uppercase text-white sm:text-5xl">
@@ -1190,7 +1190,7 @@ export default function Home() {
                     <span className="text-sm font-semibold tracking-wide uppercase text-white sm:text-base">
                       {faq.question}
                     </span>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#c6ff38]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#b4f135]">
                       {open ? (
                         <Minus className="h-3.5 w-3.5" />
                       ) : (
@@ -1215,13 +1215,13 @@ export default function Home() {
         <div className="relative mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-8 px-4 py-20 sm:px-6 md:flex-row md:items-center lg:px-8">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(198,255,56,0.12),transparent_46%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(180,241,53,0.12),transparent_46%)]"
           />
           <div className="relative z-10 max-w-xl space-y-3">
             <h2 className="font-display text-4xl leading-[0.94] font-bold uppercase text-white sm:text-5xl">
               Transform your
               <br />
-              <span className="text-[#c6ff38]">training today</span>
+              <span className="text-[#b4f135]">training today</span>
             </h2>
             <p className="text-sm leading-6 text-[#a1a1aa]">
               Start logging structured sets immediately—no credit card or
@@ -1232,7 +1232,7 @@ export default function Home() {
             <Button
               asChild
               size="lg"
-              className="h-12 gap-2 rounded-full bg-[#c6ff38] px-7 text-sm font-bold tracking-wide uppercase text-[#0b0c0e] hover:bg-[#d6ff66]"
+              className="h-12 gap-2 rounded-full bg-[#b4f135] px-7 text-sm font-bold tracking-wide uppercase text-[#0b0c0e] hover:bg-[#c6f754]"
             >
               <Link href="/workout">
                 Start workout
@@ -1246,10 +1246,10 @@ export default function Home() {
           <div className="mx-auto grid max-w-[1440px] grid-cols-2 gap-8 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
             <div className="col-span-2 space-y-3 md:col-span-1">
               <div className="inline-flex items-center gap-1.5 font-display text-2xl font-bold tracking-[0.06em] uppercase text-white">
-                <Zap className="h-5 w-5 fill-[#c6ff38] text-[#c6ff38]" />
+                <Zap className="h-5 w-5 fill-[#b4f135] text-[#b4f135]" />
                 <span>KINETIQ</span>
               </div>
-              <p className="max-w-xs text-xs leading-5 text-[#85858b]">
+              <p className="max-w-xs text-xs leading-5 text-[#a1a1aa]">
                 Adaptive strength training, guided intervals, and offline-first
                 progress tracking.
               </p>
@@ -1258,17 +1258,17 @@ export default function Home() {
               <p className="font-mono font-semibold uppercase text-[#d4d4d8]">
                 Training
               </p>
-              <div className="flex flex-col gap-2 text-[#85858b]">
-                <Link href="/workout" className="hover:text-[#c6ff38]">
+              <div className="flex flex-col gap-2 text-[#a1a1aa]">
+                <Link href="/workout" className="hover:text-[#b4f135]">
                   Today&apos;s workout
                 </Link>
-                <Link href="/exercises" className="hover:text-[#c6ff38]">
+                <Link href="/exercises" className="hover:text-[#b4f135]">
                   Exercise library
                 </Link>
-                <Link href="/recommendations" className="hover:text-[#c6ff38]">
+                <Link href="/recommendations" className="hover:text-[#b4f135]">
                   Recommendations
                 </Link>
-                <Link href="/assistant" className="hover:text-[#c6ff38]">
+                <Link href="/assistant" className="hover:text-[#b4f135]">
                   AI Coach
                 </Link>
               </div>
@@ -1277,17 +1277,17 @@ export default function Home() {
               <p className="font-mono font-semibold uppercase text-[#d4d4d8]">
                 Analytics
               </p>
-              <div className="flex flex-col gap-2 text-[#85858b]">
-                <Link href="/progress" className="hover:text-[#c6ff38]">
+              <div className="flex flex-col gap-2 text-[#a1a1aa]">
+                <Link href="/progress" className="hover:text-[#b4f135]">
                   Progress analytics
                 </Link>
-                <Link href="/history" className="hover:text-[#c6ff38]">
+                <Link href="/history" className="hover:text-[#b4f135]">
                   Workout history
                 </Link>
-                <Link href="/consistency" className="hover:text-[#c6ff38]">
+                <Link href="/consistency" className="hover:text-[#b4f135]">
                   Consistency
                 </Link>
-                <Link href="/onboarding" className="hover:text-[#c6ff38]">
+                <Link href="/onboarding" className="hover:text-[#b4f135]">
                   Baseline setup
                 </Link>
               </div>
@@ -1296,21 +1296,21 @@ export default function Home() {
               <p className="font-mono font-semibold uppercase text-[#d4d4d8]">
                 Account
               </p>
-              <div className="flex flex-col items-start gap-2 text-[#85858b]">
-                <Link href="/profile" className="hover:text-[#c6ff38]">
+              <div className="flex flex-col items-start gap-2 text-[#a1a1aa]">
+                <Link href="/profile" className="hover:text-[#b4f135]">
                   Profile
                 </Link>
-                <Link href="/settings" className="hover:text-[#c6ff38]">
+                <Link href="/settings" className="hover:text-[#b4f135]">
                   Settings &amp; wearables
                 </Link>
-                <Link href="/notifications" className="hover:text-[#c6ff38]">
+                <Link href="/notifications" className="hover:text-[#b4f135]">
                   Notifications
                 </Link>
                 {isPreviewMode ? (
                   <button
                     type="button"
                     onClick={openAuthModal}
-                    className="font-medium text-[#c6ff38] hover:underline"
+                    className="font-medium text-[#b4f135] hover:underline"
                   >
                     Sign in / Create account
                   </button>
@@ -1318,7 +1318,7 @@ export default function Home() {
               </div>
             </div>
           </div>
-          <div className="border-t border-white/[0.06] px-4 py-4 text-center font-mono text-[11px] text-[#6a6a72]">
+          <div className="border-t border-white/[0.06] px-4 py-4 text-center font-mono text-[11px] text-[#a1a1aa]">
             © {new Date().getFullYear()} KINETIQ · Adaptive Fitness Platform
           </div>
         </footer>

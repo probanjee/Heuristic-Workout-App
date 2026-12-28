@@ -901,7 +901,7 @@ export function Profile() {
                     variant="outline"
                     size="lg"
                     onClick={() => void logout()}
-                    className="w-full rounded-full border-[#e5484d]/35 bg-[#e5484d]/10 text-[#f87171] hover:bg-[#e5484d]/20 sm:w-auto"
+                    className="w-full rounded-full border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20 sm:w-auto"
                   >
                     <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
                     Sign out
@@ -923,7 +923,7 @@ export function Profile() {
                       await utils.auth.me.invalidate();
                       toast.success("Account deleted.");
                     }}
-                    className="w-full rounded-full border-[#e5484d]/25 text-[#f87171]/80 hover:bg-[#e5484d]/10 hover:text-[#f87171] sm:w-auto"
+                    className="w-full rounded-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
                   >
                     Delete account
                   </Button>

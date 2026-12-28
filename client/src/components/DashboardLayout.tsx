@@ -477,7 +477,7 @@ function DashboardLayoutContent({
       <SidebarInset className="min-w-0 bg-background">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#c6ff38] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0b0c0e]"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#b4f135] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0b0c0e]"
         >
           Skip to main content
         </a>
@@ -488,10 +488,10 @@ function DashboardLayoutContent({
               : "sticky bg-background/85 backdrop-blur-md"
           }`}
         >
-          <header className="pointer-events-auto mx-auto flex h-12 max-w-[1460px] items-center justify-between gap-2 rounded-full bg-[#c6ff38] px-3 text-[#0b0c0e] shadow-[0_12px_32px_rgba(0,0,0,0.48)] sm:h-[52px] sm:px-5 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+          <header className="pointer-events-auto mx-auto flex h-12 max-w-[1460px] items-center justify-between gap-2 rounded-full border border-white/10 bg-[#111215]/90 px-3 text-[#f4f4f5] shadow-[0_12px_32px_rgba(0,0,0,0.48)] backdrop-blur-md sm:h-[52px] sm:px-5 xl:grid xl:grid-cols-[1fr_auto_1fr]">
             <div className="flex min-w-0 items-center gap-1 lg:gap-4">
               <SidebarTrigger
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#f4f4f5] transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]"
                 aria-label="Open Menu"
               >
                 <Menu className="h-4 w-4" strokeWidth={2} />
@@ -515,8 +515,8 @@ function DashboardLayoutContent({
                       href={nav.href}
                       className={`rounded-full px-3 py-1 text-[13px] font-medium transition-colors ${
                         active
-                          ? "bg-[#0b0c0e] text-[#c6ff38]"
-                          : "text-[#0b0c0e]/85 hover:bg-[#0b0c0e]/10 hover:text-[#0b0c0e]"
+                          ? "bg-[#b4f135] text-[#0b0c0e]"
+                          : "text-[#d4d4d8] hover:bg-white/[0.08] hover:text-[#f4f4f5]"
                       }`}
                     >
                       {nav.label}
@@ -528,11 +528,11 @@ function DashboardLayoutContent({
 
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center justify-self-center gap-1.5 font-display text-lg font-bold tracking-[0.06em] uppercase text-[#0b0c0e] sm:text-xl"
+              className="inline-flex shrink-0 items-center justify-self-center gap-1.5 font-display text-lg font-bold tracking-[0.06em] uppercase text-[#f4f4f5] sm:text-xl"
               aria-label="KINETIQ home"
             >
               <Zap
-                className="h-4 w-4 fill-[#0b0c0e] text-[#0b0c0e]"
+                className="h-4 w-4 fill-[#b4f135] text-[#b4f135]"
                 strokeWidth={2}
               />
               <span>KINETIQ</span>
@@ -540,7 +540,7 @@ function DashboardLayoutContent({
 
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
               {!isOnline || queuedSets > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#0b0c0e] px-2.5 py-1 font-mono text-[11px] font-medium text-amber-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-[#1f2229] px-2.5 py-1 font-mono text-[11px] font-medium text-amber-300">
                   <WifiOff className="h-3 w-3" />
                   {!isOnline ? "Offline" : "Syncing"}
                   {queuedSets > 0 ? ` · ${queuedSets} queued` : ""}
@@ -549,17 +549,17 @@ function DashboardLayoutContent({
               <Link
                 href="/notifications"
                 aria-label="Notifications"
-                className="hidden h-11 w-11 items-center justify-center rounded-full text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e] sm:inline-flex"
+                className="hidden h-11 w-11 items-center justify-center rounded-full text-[#d4d4d8] transition-colors hover:bg-white/[0.08] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135] sm:inline-flex"
               >
                 <Bell className="h-4 w-4" strokeWidth={1.9} />
               </Link>
               <Link
                 href="/consistency"
-                className="inline-flex h-11 items-center gap-1 rounded-full bg-[#0b0c0e]/10 px-3 font-mono text-xs font-semibold text-[#0b0c0e] transition-colors hover:bg-[#0b0c0e]/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
+                className="inline-flex h-11 items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-3 font-mono text-xs font-semibold text-[#f4f4f5] transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]"
                 aria-label="Consistency streak"
               >
                 <Zap
-                  className="h-3.5 w-3.5 fill-[#0b0c0e] text-[#0b0c0e]"
+                  className="h-3.5 w-3.5 fill-[#b4f135] text-[#b4f135]"
                   strokeWidth={1.75}
                 />
                 <span className="tabular-nums">
@@ -570,7 +570,7 @@ function DashboardLayoutContent({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#0b0c0e] px-3.5 text-xs font-semibold text-[#c6ff38] transition-colors hover:bg-[#17191e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#b4f135] px-3.5 text-xs font-semibold text-[#0b0c0e] transition-colors hover:bg-[#c6f754] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]"
                 >
                   <UserRound className="h-3.5 w-3.5" strokeWidth={2} />
                   <span>Sign in</span>
@@ -579,7 +579,7 @@ function DashboardLayoutContent({
                 <Link
                   href="/profile"
                   aria-label="Account"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0b0c0e] text-[#c6ff38] transition-colors hover:bg-[#17191e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c0e]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/12 bg-white/[0.08] text-[#b4f135] transition-colors hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]"
                 >
                   <UserRound className="h-4 w-4" strokeWidth={1.9} />
                 </Link>

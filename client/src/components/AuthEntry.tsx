@@ -870,7 +870,7 @@ export default function AuthEntry({
                             <InputOTPSlot
                               key={slot}
                               index={slot}
-                              className="h-12 w-11 rounded-xl border border-white/15 bg-[#1f2229] font-mono text-lg font-semibold text-[#f4f4f5] first:rounded-xl last:rounded-xl data-[active=true]:border-[#c6ff38] data-[active=true]:ring-[#c6ff38]/30"
+                              className="h-12 w-11 rounded-xl border border-white/15 bg-[#1f2229] font-mono text-lg font-semibold text-[#f4f4f5] first:rounded-xl last:rounded-xl data-[active=true]:border-[#b4f135] data-[active=true]:ring-[#b4f135]/30"
                             />
                           ))}
                         </InputOTPGroup>
@@ -894,7 +894,7 @@ export default function AuthEntry({
                       type="button"
                       disabled={isSubmitting || emailResendSeconds > 0}
                       onClick={() => void resendEmailOtp()}
-                      className="block w-full text-center text-xs font-medium text-[#a1a1aa] transition-colors hover:text-[#c6ff38] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="block w-full text-center text-xs font-medium text-[#a1a1aa] transition-colors hover:text-[#b4f135] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {emailResendSeconds > 0
                         ? `Resend OTP in ${emailResendSeconds}s`
@@ -991,7 +991,7 @@ export default function AuthEntry({
                             <InputOTPSlot
                               key={slot}
                               index={slot}
-                              className="h-12 w-11 rounded-xl border border-white/15 bg-[#1f2229] font-mono text-lg font-semibold text-[#f4f4f5] first:rounded-xl last:rounded-xl data-[active=true]:border-[#c6ff38] data-[active=true]:ring-[#c6ff38]/30"
+                              className="h-12 w-11 rounded-xl border border-white/15 bg-[#1f2229] font-mono text-lg font-semibold text-[#f4f4f5] first:rounded-xl last:rounded-xl data-[active=true]:border-[#b4f135] data-[active=true]:ring-[#b4f135]/30"
                             />
                           ))}
                         </InputOTPGroup>
@@ -1050,13 +1050,13 @@ function PasswordChecklist({ password }: { password: string }) {
           <li
             key={item.key}
             className={`flex items-center gap-1.5 transition-colors ${
-              met ? "text-[#c6ff38]" : "text-[#a1a1aa]"
+              met ? "text-[#b4f135]" : "text-[#a1a1aa]"
             }`}
           >
             <span
               className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
                 met
-                  ? "border-[#c6ff38] bg-[#c6ff38]/15"
+                  ? "border-[#b4f135] bg-[#b4f135]/15"
                   : "border-white/20 bg-transparent"
               }`}
               aria-hidden="true"

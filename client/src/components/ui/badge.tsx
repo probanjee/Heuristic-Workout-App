@@ -14,7 +14,7 @@ const badgeVariants = cva(
         secondary:
           "border-border bg-secondary text-secondary-foreground [a&]:hover:bg-[#262a33]",
         destructive:
-          "border-[#e5484d]/30 bg-[#e5484d]/15 text-[#f87171] focus-visible:ring-destructive/20",
+          "border-destructive/30 bg-destructive/15 text-destructive focus-visible:ring-destructive/20",
         outline:
           "border-border bg-card text-secondary-foreground [a&]:hover:bg-secondary",
       },

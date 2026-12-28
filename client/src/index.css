@@ -66,8 +66,8 @@
   --muted-foreground: #a1a1aa;
   --accent: #1f2229;
   --accent-foreground: #f4f4f5;
-  --destructive: #e5484d;
-  --destructive-foreground: #ffffff;
+  --destructive: #f87171;
+  --destructive-foreground: #0b0c0e;
   --border: rgba(255, 255, 255, 0.08);
   --input: rgba(255, 255, 255, 0.14);
   --ring: #b4f135;
@@ -323,7 +323,7 @@
   }
 
   .auth-input::placeholder {
-    color: #85858b;
+    color: #a1a1aa;
   }
 
   .auth-input:focus-visible {
