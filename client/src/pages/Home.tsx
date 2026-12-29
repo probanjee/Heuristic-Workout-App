@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { MuscleAnatomyGlyph } from "@/components/MuscleAnatomyGlyph";
+import { KinetiqWordmark } from "@/components/KinetiqLogo";
 import { usePreviewMode } from "@/contexts/PreviewContext";
 import {
   HOME_GEAR_OPTIONS,
@@ -22,7 +23,6 @@ import {
   Plus,
   SlidersHorizontal,
   TrendingUp,
-  Zap,
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -1245,10 +1245,11 @@ export default function Home() {
         <footer className="border-t border-white/[0.08] bg-[#040506]">
           <div className="mx-auto grid max-w-[1440px] grid-cols-2 gap-8 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
             <div className="col-span-2 space-y-3 md:col-span-1">
-              <div className="inline-flex items-center gap-1.5 font-display text-2xl font-bold tracking-[0.06em] uppercase text-white">
-                <Zap className="h-5 w-5 fill-[#b4f135] text-[#b4f135]" />
-                <span>KINETIQ</span>
-              </div>
+              <KinetiqWordmark
+                className="font-display text-2xl font-bold tracking-[0.06em] uppercase text-white"
+                markClassName="h-6 w-auto"
+                showSlogan
+              />
               <p className="max-w-xs text-xs leading-5 text-[#a1a1aa]">
                 Adaptive strength training, guided intervals, and offline-first
                 progress tracking.

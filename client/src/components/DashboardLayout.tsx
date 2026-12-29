@@ -16,6 +16,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/useMobile";
+import { KinetiqMark, KinetiqWordmark } from "@/components/KinetiqLogo";
 import { readOfflineSetQueue, removeOfflineSetById } from "@/lib/offlineQueue";
 import { trpc } from "@/lib/trpc";
 import {
@@ -213,13 +214,10 @@ type DashboardLayoutContentProps = {
 
 function BrandMark() {
   return (
-    <span className="inline-flex items-center gap-1.5 font-semibold tracking-tight text-foreground">
-      <Zap
-        className="h-4 w-4 fill-[#b4f135] text-[#b4f135]"
-        strokeWidth={1.75}
-      />
-      <span>KINETIQ</span>
-    </span>
+    <KinetiqWordmark
+      className="font-semibold tracking-tight text-foreground"
+      markClassName="h-3.5 w-auto"
+    />
   );
 }
 
@@ -528,14 +526,10 @@ function DashboardLayoutContent({
 
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center justify-self-center gap-1.5 font-display text-lg font-bold tracking-[0.06em] uppercase text-[#f4f4f5] sm:text-xl"
+              className="inline-flex shrink-0 items-center justify-self-center font-display text-lg font-bold tracking-[0.06em] uppercase text-[#f4f4f5] sm:text-xl"
               aria-label="KINETIQ home"
             >
-              <Zap
-                className="h-4 w-4 fill-[#b4f135] text-[#b4f135]"
-                strokeWidth={2}
-              />
-              <span>KINETIQ</span>
+              <KinetiqWordmark markClassName="h-[18px] w-auto sm:h-5" />
             </Link>
 
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
@@ -623,7 +617,7 @@ function DashboardLayoutContent({
               aria-label="Session Coach"
               className="flex h-12 w-12 -translate-y-2 items-center justify-center rounded-full bg-[#b4f135] text-[#0b0c0e] shadow-[0_6px_18px_rgba(180,241,53,0.3)] transition-transform hover:scale-[1.03]"
             >
-              <Zap className="h-5 w-5 fill-current" strokeWidth={1.75} />
+              <KinetiqMark className="h-5 w-auto text-[#0b0c0e]" />
             </Link>
             <MobileNavLink
               href="/progress"

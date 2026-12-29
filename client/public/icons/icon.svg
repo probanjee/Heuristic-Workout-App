@@ -1,11 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="120" fill="#111215" />
-  <rect x="36" y="36" width="440" height="440" rx="96" fill="#17191e" stroke="#b4f135" stroke-width="14" />
-  <path
-    d="M276 112L152 276H248L232 400L360 228H264L276 112Z"
-    fill="#b4f135"
-    stroke="#b4f135"
-    stroke-width="10"
-    stroke-linejoin="round"
-  />
+  <rect width="512" height="512" rx="116" fill="#0b0c0e" />
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="#111215" stroke="#b4f135" stroke-width="10" stroke-opacity="0.28" />
+  <g transform="translate(96, 118.4) scale(3.2)" fill="#b4f135">
+    <path d="M 0.0,11.0 Q 0.0,0.0 11.0,0.0 L 32.9,0.0 Q 43.0,0.0 43.0,10.1 L 43.0,21.0 L 19.0,44.0 L 40.5,44.0 L 40.5,64.0 L 20.8,84.2 Q 19.0,86.0 16.5,86.0 L 9.1,86.0 Q 0.0,86.0 0.0,76.9 Z" />
+    <path d="M 43.0,21.0 L 61.7,2.3 Q 64.0,0.0 67.3,0.0 L 86.9,0.0 Q 91.0,0.0 93.4,3.3 L 95.2,5.7 Q 99.0,11.0 94.3,15.5 L 69.0,40.0 L 43.0,40.0 Z" />
+    <path d="M 40.5,64.0 L 69.0,40.0 L 94.7,68.3 Q 99.0,73.0 95.4,78.2 L 92.4,82.6 Q 90.0,86.0 85.8,86.0 L 52.4,86.0 Q 49.0,86.0 46.6,83.5 L 40.5,77.0 Z" />
+  </g>
 </svg>
