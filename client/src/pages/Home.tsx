@@ -775,7 +775,7 @@ export default function Home() {
                         : "—"
                     }
                     pct={((stats?.averageDifficulty ?? 0) / 5) * 100}
-                    stroke="#60a5fa"
+                    stroke="#e4e4e7"
                   />
                 </div>
               </CardContent>
@@ -1319,8 +1319,22 @@ export default function Home() {
               </div>
             </div>
           </div>
-          <div className="border-t border-white/[0.06] px-4 py-4 text-center font-mono text-[11px] text-[#a1a1aa]">
-            © {new Date().getFullYear()} KINETIQ · Adaptive Fitness Platform
+          <div className="flex flex-col items-center justify-center gap-2 border-t border-white/[0.06] px-4 py-4 text-center font-mono text-[11px] text-[#a1a1aa] sm:flex-row sm:gap-3">
+            <span>© {new Date().getFullYear()} KINETIQ · Adaptive Fitness Platform</span>
+            <span className="hidden text-white/20 sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+              <span>Created and maintained by</span>
+              <a
+                href="https://probanjee.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-full border border-[#b4f135]/35 bg-[#b4f135]/10 px-2.5 py-0.5 font-medium text-[#b4f135] transition-colors hover:bg-[#b4f135] hover:text-[#0b0c0e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b4f135]"
+              >
+                Prosun Banerjee
+              </a>
+            </span>
           </div>
         </footer>
       </section>

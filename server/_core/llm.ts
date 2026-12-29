@@ -226,50 +226,66 @@ export function hasConfiguredLlmProvider(): boolean {
   );
 }
 
-const resolveLlmTransport = (requestedModel?: string) => {
+type LlmTransport = {
+  provider: "forge" | "gemini" | "openai" | "ai-gateway";
+  url: string;
+  apiKey: string;
+  model: string;
+};
+
+const resolveLlmTransports = (requestedModel?: string): LlmTransport[] => {
+  const transports: LlmTransport[] = [];
   if (ENV.forgeApiKey) {
     const base =
       ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
         ? ENV.forgeApiUrl.replace(/\/$/, "")
         : "https://forge.manus.im";
-    return {
-      provider: "forge" as const,
+    transports.push({
+      provider: "forge",
       url: `${base}/v1/chat/completions`,
       apiKey: ENV.forgeApiKey,
       model: requestedModel || "gpt-5-mini",
-    };
+    });
   }
-  if (ENV.aiGatewayApiKey) {
-    return {
-      provider: "ai-gateway" as const,
-      url: "https://ai-gateway.vercel.sh/v1/chat/completions",
-      apiKey: ENV.aiGatewayApiKey,
-      model: requestedModel || "openai/gpt-4o-mini",
-    };
+  if (ENV.geminiApiKey) {
+    transports.push({
+      provider: "gemini",
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      apiKey: ENV.geminiApiKey,
+      model: ENV.geminiModel || "gemini-2.5-flash",
+    });
   }
   if (ENV.openAiApiKey) {
     const base =
       ENV.openAiBaseUrl && ENV.openAiBaseUrl.trim().length > 0
         ? ENV.openAiBaseUrl.replace(/\/$/, "")
         : "https://api.openai.com";
-    return {
-      provider: "openai" as const,
+    transports.push({
+      provider: "openai",
       url: `${base}/v1/chat/completions`,
       apiKey: ENV.openAiApiKey,
       model: ENV.openAiModel || requestedModel || "gpt-4o-mini",
-    };
+    });
   }
-  if (ENV.geminiApiKey) {
-    return {
-      provider: "gemini" as const,
-      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      apiKey: ENV.geminiApiKey,
-      model: ENV.geminiModel || "gemini-2.5-flash",
-    };
+  if (ENV.aiGatewayApiKey) {
+    const normalizedModel = requestedModel
+      ? requestedModel.includes("/")
+        ? requestedModel
+        : `openai/${requestedModel}`
+      : "openai/gpt-4o-mini";
+    transports.push({
+      provider: "ai-gateway",
+      url: "https://ai-gateway.vercel.sh/v1/chat/completions",
+      apiKey: ENV.aiGatewayApiKey,
+      model: normalizedModel,
+    });
   }
-  throw new Error(
-    "No LLM API key configured (AI_GATEWAY_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or BUILT_IN_FORGE_API_KEY)"
-  );
+  if (transports.length === 0) {
+    throw new Error(
+      "No LLM API key configured (AI_GATEWAY_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or BUILT_IN_FORGE_API_KEY)"
+    );
+  }
+  return transports;
 };
 
 const assertApiKey = () => {
@@ -363,7 +379,13 @@ const fetchWithBackoff = async (
   for (let attempt = 0; attempt <= RETRY_MAX_RETRIES; attempt++) {
     try {
       const response = await fetch(url, init);
-      if (response.ok || attempt === RETRY_MAX_RETRIES) {
+      const nonRetryable =
+        response.status === 400 ||
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404 ||
+        response.status === 422;
+      if (response.ok || nonRetryable || attempt === RETRY_MAX_RETRIES) {
         return response;
       }
 
@@ -393,7 +415,7 @@ const fetchWithBackoff = async (
 };
 
 export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
-  const transport = resolveLlmTransport(params.model);
+  const transports = resolveLlmTransports(params.model);
 
   const {
     messages,
@@ -410,35 +432,11 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     max_tokens,
   } = params;
 
-  const payload: Record<string, unknown> = {
-    model: transport.model,
-    messages: messages.map(normalizeMessage),
-  };
-
-  if (tools && tools.length > 0) {
-    payload.tools = tools;
-  }
-
   const normalizedToolChoice = normalizeToolChoice(
     toolChoice || tool_choice,
     tools
   );
-  if (normalizedToolChoice) {
-    payload.tool_choice = normalizedToolChoice;
-  }
-
   const resolvedMaxTokens = max_tokens ?? maxTokens;
-  if (typeof resolvedMaxTokens === "number") {
-    payload.max_tokens = resolvedMaxTokens;
-  }
-
-  if (thinking && transport.provider === "forge") {
-    payload.thinking = thinking;
-  }
-  if (reasoning && transport.provider === "forge") {
-    payload.reasoning = reasoning;
-  }
-
   const normalizedResponseFormat = normalizeResponseFormat({
     responseFormat,
     response_format,
@@ -446,27 +444,65 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     output_schema,
   });
 
-  if (normalizedResponseFormat) {
-    payload.response_format = normalizedResponseFormat;
+  let lastError: unknown;
+  for (const transport of transports) {
+    const payload: Record<string, unknown> = {
+      model: transport.model,
+      messages: messages.map(normalizeMessage),
+    };
+
+    if (tools && tools.length > 0) {
+      payload.tools = tools;
+    }
+    if (normalizedToolChoice) {
+      payload.tool_choice = normalizedToolChoice;
+    }
+    if (typeof resolvedMaxTokens === "number") {
+      payload.max_tokens = resolvedMaxTokens;
+    }
+    if (thinking && transport.provider === "forge") {
+      payload.thinking = thinking;
+    }
+    if (reasoning && transport.provider === "forge") {
+      payload.reasoning = reasoning;
+    }
+    if (normalizedResponseFormat) {
+      payload.response_format = normalizedResponseFormat;
+    }
+
+    try {
+      const response = await fetchWithBackoff(transport.url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${transport.apiKey}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        lastError = new Error(
+          `LLM invoke failed (${transport.provider}): ${response.status} ${response.statusText} – ${errorText}`
+        );
+        console.warn(
+          `LLM provider ${transport.provider} failed (${response.status}); trying next configured provider.`
+        );
+        continue;
+      }
+
+      return (await response.json()) as InvokeResult;
+    } catch (error) {
+      lastError = error;
+      console.warn(
+        `LLM provider ${transport.provider} threw; trying next configured provider.`
+      );
+    }
   }
 
-  const response = await fetchWithBackoff(transport.url, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${transport.apiKey}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `LLM invoke failed: ${response.status} ${response.statusText} – ${errorText}`
-    );
-  }
-
-  return (await response.json()) as InvokeResult;
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All configured LLM providers failed");
 }
 
 export type ModelInfo = {

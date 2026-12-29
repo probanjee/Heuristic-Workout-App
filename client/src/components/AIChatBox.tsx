@@ -242,16 +242,6 @@ export function AIChatBox({
         </div>
         <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
           <span>Guidance complements your deterministic plan</span>
-          <span className="hidden items-center gap-1.5 font-mono sm:inline-flex">
-            <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px] text-foreground">
-              Enter
-            </kbd>
-            send ·
-            <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px] text-foreground">
-              Shift+Enter
-            </kbd>
-            newline
-          </span>
         </div>
       </form>
     </div>
